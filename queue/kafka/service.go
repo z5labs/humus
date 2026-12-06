@@ -648,10 +648,10 @@ func (g *group) assigned(_ context.Context, cl *kgo.Client, assigned map[string]
 }
 
 // revoked stops each revoked partition after its record in flight, which
-// commits what it processed, and returns once they have all stopped. When
-// the member was fenced out and rejoined as a new member, franz-go reports
-// the partitions it held as revoked, and their commit is not sent: they are
-// not held under the new member ID.
+// commits what it processed, and returns once they have all stopped. A
+// commit franz-go would send under a member ID the partition is not held
+// under, because the member was fenced out and rejoined as a new member, is
+// not sent.
 func (g *group) revoked(_ context.Context, _ *kgo.Client, revoked map[string][]int32) {
 	g.logPartitions("partitions revoked", revoked)
 	g.stop(revoked, false)

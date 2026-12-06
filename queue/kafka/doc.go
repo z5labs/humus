@@ -108,15 +108,18 @@
 // of theirs from reaching Kafka depends on the group's protocol,
 // [Settings].GroupProtocol.
 //
-// Under [ClassicProtocol], franz-go may report the partitions as lost or,
-// when it learns of the fence from a refused commit and rejoins the group as
-// a new member, as revoked. Kafka checks a commit's member ID and
+// Under [ClassicProtocol], franz-go reports the partitions the member still
+// holds as lost when Kafka refuses its heartbeat or, when it learns of the
+// fence from a refused commit, its rejoin, and then rejoins the group as a
+// new member. Under an eager assignor, the rebalance the member was fenced
+// out in has revoked them already. Kafka checks a commit's member ID and
 // generation, but not who owns the partition. So the Service sends a
 // partition's commit only under the member ID the partition is held under:
 // that of the rebalance that assigned it, or of a later one that kept it. A
-// commit franz-go would send under another member ID, for a partition the
-// new member wasn't given, is not sent, and so can't move its new owner's
-// committed offset. This is the member-ID guard.
+// commit franz-go would send under another member ID, such as one called
+// while franz-go rejoins and sent under the member ID the join returns, is
+// not sent, and so can't move its new owner's committed offset. This is the
+// member-ID guard.
 //
 // Under [ConsumerProtocol], franz-go keeps the member ID when the member is
 // fenced, so the member-ID guard can't tell the sessions apart. franz-go

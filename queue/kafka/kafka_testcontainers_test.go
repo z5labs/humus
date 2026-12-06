@@ -833,13 +833,13 @@ func TestKafka_at_least_once_a_fenced_member_does_not_rewind_the_new_owners_comm
 	// kfake can fence a member the same way, and its unit test shows the
 	// commit isn't sent. Here Kafka's own coordinator fences the member.
 	// Under the classic protocol, it answers the member's rejoin with
-	// UNKNOWN_MEMBER_ID, so that franz-go rejoins as a new member, and
-	// would accept a commit from that member for a partition another
-	// member owns: the member-ID guard is all that stands between the
-	// revoke's commit and __consumer_offsets. Under the consumer protocol,
-	// franz-go reports the partitions as lost, and the Service commits
-	// nothing more for them. A fresh member then resumes from the offset
-	// Kafka reads back from there.
+	// UNKNOWN_MEMBER_ID, franz-go reports the partition the member still
+	// held as lost and rejoins as a new member, and Kafka would accept a
+	// commit from that member for a partition another member owns. Under
+	// the consumer protocol, franz-go reports the partitions as lost when
+	// Kafka refuses the member's heartbeat. Either way, the Service commits
+	// nothing more for a lost partition. A fresh member then resumes from
+	// the offset Kafka reads back from there.
 	t.Parallel()
 	forEachProtocol(t, atLeastOnceAFencedMemberDoesNotRewindTheNewOwnersCommit)
 }
@@ -879,15 +879,14 @@ func atLeastOnceAFencedMemberDoesNotRewindTheNewOwnersCommit(t *testing.T, proto
 	eventually(t, 30*time.Second, func() bool { return commitRefused(tel) }, "Kafka refuses the fenced member's commit")
 
 	// The moved partition's record finishes and its revoke ends. Under the
-	// classic protocol, franz-go rejoins as a new member, which the new
-	// assignment gives nothing, and revokes the kept partition, whose
-	// revoke commits what it has pending: an offset below the 11 the new
-	// owner committed. Under the consumer protocol, franz-go reports the
-	// kept partition as lost, and nothing is committed for it.
+	// classic protocol, franz-go rejoins, and Kafka refuses the join with
+	// UNKNOWN_MEMBER_ID. Under both protocols, franz-go reports the kept
+	// partition as lost, and nothing is committed for it: not the offset
+	// below the 11 the new owner committed that it has pending.
 	g.release(at{moved, 0})
 	eventually(t, time.Minute, func() bool { return gaveUp(tel, "["+strconv.Itoa(int(kept))+"]") },
 		"the first App gives up the partition it kept, %d", kept)
-	requireFenced(t, tel, protocol, kept)
+	requireFenced(t, tel, kept)
 	g.releaseAll()
 
 	st := apps[0]()
@@ -918,11 +917,10 @@ func TestKafka_at_most_once_a_fenced_member_does_not_commit_or_process_a_batch_p
 	// called while franz-go joins the group, and waits for the join on a
 	// mutex, which synctest doesn't count as durably blocked, so kfake's
 	// clock would stop. Here the commit waits for Kafka's coordinator to
-	// answer the join, and then goes out under the member ID the join
-	// returned, which Kafka would accept for a partition another member
-	// owns. Under the consumer protocol, there is no join to wait for:
-	// Kafka refuses the commit of a member it has fenced, and franz-go
-	// reports the partition as lost.
+	// answer the join, which refuses it with UNKNOWN_MEMBER_ID, and
+	// franz-go reports the partition as lost. Under the consumer protocol,
+	// there is no join to wait for: Kafka refuses the commit of a member it
+	// has fenced, and franz-go reports the partition as lost.
 	t.Parallel()
 	forEachProtocol(t, atMostOnceAFencedMemberDoesNotCommitOrProcessABatchPolledWhileItRejoins)
 }
@@ -957,9 +955,11 @@ func atMostOnceAFencedMemberDoesNotCommitOrProcessABatchPolledWhileItRejoins(t *
 	// The moved partition's record finishes and its revoke ends. Under the
 	// classic protocol, franz-go rejoins, and once it is joining, the kept
 	// partition's record finishes, and the partition calls the commit of
-	// the batch the first App polled after the fence: offsets 1 to 10.
-	// Under the consumer protocol, the kept partition's record finishes
-	// once franz-go has heard from Kafka that the member was fenced.
+	// the batch the first App polled after the fence, offsets 1 to 10,
+	// unless franz-go has already reported the partition as lost because
+	// Kafka refused the join with UNKNOWN_MEMBER_ID. Under the consumer
+	// protocol, the kept partition's record finishes once franz-go has
+	// heard from Kafka that the member was fenced.
 	switch protocol {
 	case kafka.ClassicProtocol:
 		joins := logged(tel, "blocking commits from join&sync")
@@ -974,16 +974,11 @@ func atMostOnceAFencedMemberDoesNotCommitOrProcessABatchPolledWhileItRejoins(t *
 
 	eventually(t, time.Minute, func() bool { return gaveUp(tel, "["+strconv.Itoa(int(kept))+"]") },
 		"the first App gives up the partition it kept, %d", kept)
-	requireFenced(t, tel, protocol, kept)
+	requireFenced(t, tel, kept)
+	// The batch is skipped if its commit was refused, and not committed at
+	// all if franz-go reported the partition as lost first.
 	skipped := records(tel.Logs(), "batch skipped: its commit was refused")
-	if protocol == kafka.ClassicProtocol {
-		require.Len(t, skipped, 1, "the batch polled while franz-go rejoined is skipped")
-	} else {
-		// The batch is skipped if its commit was refused, and not
-		// committed at all if franz-go reported the partition as lost
-		// first.
-		require.LessOrEqual(t, len(skipped), 1, "at most the batch polled after the fence is skipped")
-	}
+	require.LessOrEqual(t, len(skipped), 1, "at most the batch polled after the fence is skipped")
 	for _, r := range skipped {
 		a := attrs(r)
 		require.Equal(t, strconv.Itoa(int(kept)), a["messaging.destination.partition.id"])
@@ -1010,11 +1005,10 @@ func atMostOnceAFencedMemberDoesNotCommitOrProcessABatchPolledWhileItRejoins(t *
 // gaveUp reports whether the App that recorded tel logged giving up
 // exactly the partitions ids names, as a revoke or as a loss.
 //
-// Against Kafka, under the classic protocol, a fenced member gives up the
-// partition it still held as a revoke: franz-go rejoins as a new member, and
-// the new assignment no longer has it. Under the consumer protocol, franz-go
-// keeps the member until Kafka refuses its heartbeat, and then reports the
-// partition as lost.
+// Against Kafka, a fenced member gives up the partition it still held as a
+// loss. Under the classic protocol, franz-go reports it when Kafka refuses
+// the member's rejoin with UNKNOWN_MEMBER_ID. Under the consumer protocol,
+// franz-go keeps the member until Kafka refuses its heartbeat.
 func gaveUp(tel *humustest.Telemetry, ids string) bool {
 	for _, body := range []string{"partitions revoked", "partitions lost"} {
 		for _, r := range records(tel.Logs(), body) {
@@ -1063,21 +1057,21 @@ func refusedMember(tel *humustest.Telemetry, body string) bool {
 	return false
 }
 
-// requireFenced requires that franz-go, in the App that recorded tel, gave
-// up the partition kept the way protocol has it: under the classic
-// protocol, by rejoining the group as a new member; under the consumer
-// protocol, by reporting the partition as lost.
-func requireFenced(t *testing.T, tel *humustest.Telemetry, protocol kafka.GroupProtocol, kept int32) {
+// requireFenced requires that franz-go, in the App that recorded tel,
+// reported the partition kept as lost, and never as revoked. Under the
+// classic protocol, franz-go reports it when Kafka refuses the fenced
+// member's rejoin with UNKNOWN_MEMBER_ID; under the consumer protocol, when
+// Kafka refuses its heartbeat.
+func requireFenced(t *testing.T, tel *humustest.Telemetry, kept int32) {
 	t.Helper()
-	switch protocol {
-	case kafka.ClassicProtocol:
-		require.Positive(t, logged(tel, "rejoining without a member id"), "franz-go rejoined as a new member")
-	case kafka.ConsumerProtocol:
-		var lost bool
-		for _, r := range records(tel.Logs(), "partitions lost") {
-			lost = lost || attrs(r)["humus.messaging.destination.partition.ids"] == "["+strconv.Itoa(int(kept))+"]"
-		}
-		require.True(t, lost, "franz-go reported partition %d as lost", kept)
+	ids := "[" + strconv.Itoa(int(kept)) + "]"
+	var lost bool
+	for _, r := range records(tel.Logs(), "partitions lost") {
+		lost = lost || attrs(r)["humus.messaging.destination.partition.ids"] == ids
+	}
+	require.True(t, lost, "franz-go reported partition %d as lost", kept)
+	for _, r := range records(tel.Logs(), "partitions revoked") {
+		require.NotEqual(t, ids, attrs(r)["humus.messaging.destination.partition.ids"], "franz-go revoked partition %d", kept)
 	}
 }
 

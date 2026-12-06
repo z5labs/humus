@@ -10,9 +10,9 @@ replace (
 
 require (
 	github.com/stretchr/testify v1.12.1
-	github.com/twmb/franz-go v1.22.3
-	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261127044302-899cc3164d3c
-	github.com/twmb/franz-go/pkg/kmsg v1.15.2
+	github.com/twmb/franz-go v1.22.4
+	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261202171748-8112c51a2cb3
+	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/z5labs/bedrock v0.28.0
 	github.com/z5labs/bedrock/host v0.28.0
 	github.com/z5labs/humus v0.19.0
@@ -29,7 +29,7 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/pierrec/lz4/v4 v4.1.34 // indirect
-	github.com/twmb/franz-go/pkg/kadm v1.20.0 // indirect
+	github.com/twmb/franz-go/pkg/kadm v1.20.1 // indirect
 	github.com/twmb/franz-go/plugin/kotel v1.7.1 // indirect
 	github.com/z5labs/bedrock/circuit v0.28.0 // indirect
 	github.com/z5labs/bedrock/fit v0.28.0 // indirect

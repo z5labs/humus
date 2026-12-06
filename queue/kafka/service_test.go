@@ -1170,12 +1170,13 @@ func TestService_a_fenced_member_commits_nothing_more_for_the_partitions_it_held
 	// The first App is stuck in a revoke, its records in flight, while the
 	// third App's join starts another rebalance. kfake waits
 	// RebalanceTimeout for it to rejoin, then drops it and gives both its
-	// partitions away. franz-go learns of the fence from a refused commit,
-	// rejoins as a new member, and reports the partition the first App
-	// still held as revoked. kfake, like Kafka, checks a commit's member ID
-	// and generation and not who owns the partition, so the revoke's commit,
-	// sent under the new member ID, would rewind the new owner's committed
-	// offset.
+	// partitions away. franz-go learns of the fence from a refused commit
+	// and rejoins, kfake answers the join with UNKNOWN_MEMBER_ID, and
+	// franz-go reports the partition the first App still held as lost
+	// before it rejoins as a new member. kfake, like Kafka, checks a
+	// commit's member ID and generation and not who owns the partition, so
+	// a commit of that partition, sent under the new member ID, would
+	// rewind the new owner's committed offset.
 	//
 	// The first App's records are released one at a time so that no commit
 	// is called while franz-go joins: such a commit waits on a mutex, which
@@ -1293,14 +1294,16 @@ func TestService_a_fenced_member_commits_nothing_more_for_the_partitions_it_held
 		synctest.Wait()
 
 		// The moved partition's record in flight finishes, and the revoke
-		// ends. franz-go rejoins as a new member, which the new assignment
-		// gives nothing, so it revokes the kept partition, whose revoke
-		// waits for offset 1.
+		// ends. franz-go rejoins, kfake refuses the join with
+		// UNKNOWN_MEMBER_ID, and franz-go reports the kept partition as
+		// lost, while offset 1 is in flight.
 		close(gates[at{moved, 0}])
 		time.Sleep(time.Minute)
 		synctest.Wait()
-		require.Len(t, records(tel.Logs(), "partitions revoked"), 2, "the first App revokes the partition it kept")
-		require.Equal(t, "["+strconv.Itoa(int(kept))+"]", attrs(records(tel.Logs(), "partitions revoked")[1])["humus.messaging.destination.partition.ids"])
+		require.Len(t, records(tel.Logs(), "partitions revoked"), 1, "the first App revokes nothing more")
+		lost := records(tel.Logs(), "partitions lost")
+		require.Len(t, lost, 1, "the first App loses the partition it kept")
+		require.Equal(t, "["+strconv.Itoa(int(kept))+"]", attrs(lost[0])["humus.messaging.destination.partition.ids"])
 
 		close(gates[at{kept, 1}])
 		close(gates[at{moved, 1}])
