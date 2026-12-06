@@ -34,7 +34,7 @@ func TestBuildTelemetry_names_the_service_ledger(t *testing.T) {
 			span.End()
 			require.NoError(t, sdk.Shutdown(context.Background()))
 
-			require.Contains(t, stdout.String(), `"Key":"service.name","Value":{"Type":"STRING","Value":"`+tc.want+`"}`)
+			require.Contains(t, stdout.String(), `"service.name":"`+tc.want+`"`)
 		})
 	}
 }

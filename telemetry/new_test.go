@@ -14,6 +14,7 @@ import (
 	"errors"
 	"net"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -153,17 +154,13 @@ func consoleResource(t *testing.T, out string) [][]string {
 	t.Helper()
 	var resources [][]string
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		var span struct {
-			Resource []struct {
-				Key   string
-				Value struct{ Value any }
-			}
-		}
+		var span struct{ Resource map[string]any }
 		require.NoError(t, json.Unmarshal([]byte(line), &span), "line: %s", line)
 		var attrs []string
-		for _, kv := range span.Resource {
-			attrs = append(attrs, kv.Key+"="+jsonString(kv.Value.Value))
+		for key, value := range span.Resource {
+			attrs = append(attrs, key+"="+jsonString(value))
 		}
+		slices.Sort(attrs)
 		resources = append(resources, attrs)
 	}
 	return resources
@@ -251,14 +248,14 @@ func TestNew_console_metrics(t *testing.T) {
 	require.NoError(t, sdk.Shutdown(t.Context()))
 
 	var rm struct {
-		Resource     []struct{ Key string }
+		Resource     map[string]any
 		ScopeMetrics []struct {
 			Metrics []struct{ Name string }
 		}
 	}
 	require.NoError(t, json.Unmarshal(out.Bytes(), &rm), "output: %s", out.String())
 	require.Len(t, rm.Resource, 1)
-	require.Equal(t, "service.name", rm.Resource[0].Key)
+	require.Contains(t, rm.Resource, "service.name")
 	require.Len(t, rm.ScopeMetrics, 1)
 	require.Equal(t, "carts.created", rm.ScopeMetrics[0].Metrics[0].Name)
 }
