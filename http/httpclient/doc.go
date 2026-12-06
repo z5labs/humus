@@ -407,10 +407,12 @@
 // server span's parent, and its handler sees the caller's baggage, less a
 // failure scenario the client strips (see Failure injection).
 //
-// otelhttp records http.client.request.duration and
-// http.client.request.body.size for each attempt, in its own scope, with the
-// status code, or error.type for an attempt that failed with no response,
-// one the breaker rejected included.
+// otelhttp records http.client.request.duration for each attempt, in its
+// own scope, with the status code, and error.type too, the code as text, for
+// a code of 400 or more. An attempt that failed with no response, one the
+// breaker rejected included, has error.type alone. otelhttp records
+// http.client.request.body.size only when the process opts in, through
+// OTEL_GO_X_HTTP_METRICS_OPTIN.
 //
 // The client records four instruments of humus's own, for its breaker and
 // its retries, with the Setup's MeterProvider, in the scope

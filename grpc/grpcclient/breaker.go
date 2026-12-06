@@ -20,7 +20,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	otelcodes "go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/log"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -83,7 +83,7 @@ func (c *Client) reject(ctx context.Context, method string, err error) *result {
 // ownSpan records the span of an attempt to method that never reached
 // grpc-go, and so has no span of otelgrpc's: a child of the span in ctx,
 // named and attributed as otelgrpc names an attempt's span, with Addr as
-// its server, code as its rpc.response.status_code and extra after the
+// its server, code as its rpc.status_code and extra after the
 // rest, from start to now, with status Error and err's message.
 func (c *Client) ownSpan(ctx context.Context, method string, start time.Time, code codes.Code, err error, extra ...attribute.KeyValue) {
 	// As otelgrpc's ParseFullMethod: a method without its leading slash
@@ -97,7 +97,7 @@ func (c *Client) ownSpan(ctx context.Context, method string, start time.Time, co
 		semconv.RPCSystemNameGRPC,
 		semconv.ServerAddress(c.host),
 		semconv.ServerPort(c.port),
-		semconv.RPCResponseStatusCode(codeName(code)),
+		semconv.RPCStatusCode(codeName(code)),
 	)
 	attrs = append(attrs, extra...)
 	_, span := c.tracer.Start(ctx, name,
@@ -110,7 +110,7 @@ func (c *Client) ownSpan(ctx context.Context, method string, start time.Time, co
 }
 
 // codeName is code's name as otelgrpc writes it in
-// rpc.response.status_code: gRPC's canonical one, code's String in upper
+// rpc.status_code: gRPC's canonical one, code's String in upper
 // snake case, such as DEADLINE_EXCEEDED, with Canceled spelt as gRPC
 // spells it, CANCELLED.
 func codeName(code codes.Code) string {

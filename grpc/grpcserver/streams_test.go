@@ -459,7 +459,7 @@ func TestService_a_stream_ended_by_Shutdown_records_an_Error_span(t *testing.T) 
 		require.Len(t, spans, 1)
 		require.Equal(t, "grpc.testing.TestService/StreamingOutputCall", spans[0].Name())
 		require.Equal(t, otelcodes.Error, spans[0].Status().Code)
-		require.Equal(t, "UNAVAILABLE", attributes(spans[0])["rpc.response.status_code"].AsString())
+		require.Equal(t, "UNAVAILABLE", attributes(spans[0])["rpc.status_code"].AsString())
 	})
 }
 

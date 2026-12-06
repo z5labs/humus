@@ -297,9 +297,19 @@ func TestClient_measures_each_attempt(t *testing.T) {
 			_, found = dp.Attributes.Value("error.type")
 			require.False(t, found)
 
-			size := histogram[int64](t, rm, "http.client.request.body.size")
-			require.Len(t, size.DataPoints, 1)
-			require.EqualValues(t, 1, size.DataPoints[0].Count)
+			// otelhttp records http.client.request.body.size only when
+			// the process opts in, through OTEL_GO_X_HTTP_METRICS_OPTIN,
+			// which humus never sets.
+			var names []string
+			for _, sm := range rm.ScopeMetrics {
+				if sm.Scope.Name != otelhttp.ScopeName {
+					continue
+				}
+				for _, m := range sm.Metrics {
+					names = append(names, m.Name)
+				}
+			}
+			require.Equal(t, []string{"http.client.request.duration"}, names)
 		})
 	})
 

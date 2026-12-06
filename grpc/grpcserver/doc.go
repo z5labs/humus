@@ -240,7 +240,7 @@
 // context: traceparent and tracestate, and baggage, with the default one.
 // The span carries the attributes of OpenTelemetry's RPC semantic
 // conventions, among them rpc.system.name, rpc.method, server.port and
-// rpc.response.status_code. Its status is Error for the codes those
+// rpc.status_code. Its status is Error for the codes those
 // conventions count as server errors, Unknown, DeadlineExceeded,
 // Unimplemented, Internal, Unavailable and DataLoss, and is left unset for
 // every other code, such as NotFound, which is the caller's error rather

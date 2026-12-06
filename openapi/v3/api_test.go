@@ -739,7 +739,9 @@ func TestAPI_answers_other_errors_with_the_catch_all(t *testing.T) {
 			s.stop()
 			spans := serverSpans(s.tel)
 			require.Len(t, spans, 1)
-			require.Equal(t, []string{"context canceled"}, exceptionMessages(spans[0]))
+			// The handler's error, then the catch-all's answer, whose
+			// flush failed because the client had gone.
+			require.Equal(t, []string{"context canceled", "client disconnected"}, exceptionMessages(spans[0]))
 			require.Empty(t, records(s.tel))
 		})
 	})

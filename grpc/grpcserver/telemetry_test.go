@@ -123,7 +123,7 @@ func TestService_traces_each_RPC(t *testing.T) {
 			require.Equal(t, "grpc", attrs["rpc.system.name"].AsString())
 			require.Equal(t, emptyCall, attrs["rpc.method"].AsString())
 			require.Equal(t, int64(9090), attrs["server.port"].AsInt64())
-			require.Equal(t, "OK", attrs["rpc.response.status_code"].AsString())
+			require.Equal(t, "OK", attrs["rpc.status_code"].AsString())
 		})
 	})
 
@@ -147,7 +147,7 @@ func TestService_sets_the_span_status_for_server_errors(t *testing.T) {
 	testCases := []struct {
 		name string
 		code codes.Code
-		// canonical is the code's name in rpc.response.status_code.
+		// canonical is the code's name in rpc.status_code.
 		canonical string
 		want      otelcodes.Code
 	}{
@@ -165,7 +165,7 @@ func TestService_sets_the_span_status_for_server_errors(t *testing.T) {
 				spans := serverSpans(tel)
 				require.Len(t, spans, 1)
 				require.Equal(t, tc.want, spans[0].Status().Code)
-				require.Equal(t, tc.canonical, attributes(spans[0])["rpc.response.status_code"].AsString())
+				require.Equal(t, tc.canonical, attributes(spans[0])["rpc.status_code"].AsString())
 			})
 		})
 	}

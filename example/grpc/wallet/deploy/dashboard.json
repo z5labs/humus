@@ -49,8 +49,8 @@
             "type": "prometheus",
             "uid": "mimir"
           },
-          "expr": "sum by (rpc_method, rpc_response_status_code) (rate(rpc_server_call_duration_count{job=\"wallet\"}[$__rate_interval]))",
-          "legendFormat": "{{rpc_method}} {{rpc_response_status_code}}"
+          "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_count{job=\"wallet\"}[$__rate_interval]))",
+          "legendFormat": "{{rpc_method}} {{rpc_status_code}}"
         }
       ]
     },
@@ -89,8 +89,8 @@
             "type": "prometheus",
             "uid": "mimir"
           },
-          "expr": "sum by (rpc_method, rpc_response_status_code) (rate(rpc_server_call_duration_count{job=\"ledger\"}[$__rate_interval]))",
-          "legendFormat": "{{rpc_method}} {{rpc_response_status_code}}"
+          "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_count{job=\"ledger\"}[$__rate_interval]))",
+          "legendFormat": "{{rpc_method}} {{rpc_status_code}}"
         }
       ]
     },

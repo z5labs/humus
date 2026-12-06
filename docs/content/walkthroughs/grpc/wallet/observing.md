@@ -203,7 +203,7 @@ require.Equal(t, map[string]int64{"posted": 2, "replayed": 1, "refused": 1}, sum
 In Mimir, a name's dots are underscores, and `service.name` is `job`:
 
 ```text
-sum by (rpc_method, rpc_response_status_code) (rate(rpc_server_call_duration_count{job="wallet"}[5m]))
+sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_count{job="wallet"}[5m]))
 sum by (ledger_transfer_outcome) (increase(ledger_transfers{job="ledger"}[5m]))
 ```
 
@@ -285,7 +285,7 @@ a watch's duration is how long it was open, and every rollout ends it with
             model:
               refId: A
               instant: true
-              expr: ((sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount", rpc_response_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"}[5m])) or vector(0)) / sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount"}[5m])) >= 0) or vector(0)
+              expr: ((sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount", rpc_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"}[5m])) or vector(0)) / sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount"}[5m])) >= 0) or vector(0)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -361,8 +361,8 @@ Each panel is a query of Mimir:
             "type": "prometheus",
             "uid": "mimir"
           },
-          "expr": "sum by (rpc_method, rpc_response_status_code) (rate(rpc_server_call_duration_count{job=\"wallet\"}[$__rate_interval]))",
-          "legendFormat": "{{rpc_method}} {{rpc_response_status_code}}"
+          "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_count{job=\"wallet\"}[$__rate_interval]))",
+          "legendFormat": "{{rpc_method}} {{rpc_status_code}}"
         }
       ]
 ```

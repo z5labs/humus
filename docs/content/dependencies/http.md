@@ -760,14 +760,16 @@ context's baggage in each attempt's headers,** so a dependency served with
 `httpserver` joins the caller's trace, with the attempt's span as its server
 span's parent, and its handler sees the caller's baggage.
 
-**`otelhttp` records `http.client.request.duration` and
-`http.client.request.body.size` for each attempt,** in its own scope, with
-the status code, or `error.type` for an attempt that failed with no
-response. A rejected attempt is among them, with an `error.type` that
-`otelhttp` writes differently from the span's: the package path,
+**`otelhttp` records `http.client.request.duration` for each attempt,** in
+its own scope, with the status code, and `error.type` too, the code as text,
+for a code of 400 or more. An attempt that failed with no response has
+`error.type` alone. A rejected attempt is among them, with an `error.type`
+that `otelhttp` writes differently from the span's: the package path,
 `github.com/z5labs/bedrock/circuit.RejectedError`, where the span has
 `*circuit.RejectedError`. A query or an alert on rejections matches the
-form of the signal it reads.
+form of the signal it reads. `otelhttp` records
+`http.client.request.body.size` only when the process opts in, through
+`OTEL_GO_X_HTTP_METRICS_OPTIN`.
 
 The breaker's state changes are the client's only log records, as
 [Its log records](#its-log-records) lists.

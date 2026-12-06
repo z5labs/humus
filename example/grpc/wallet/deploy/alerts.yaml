@@ -17,7 +17,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: ((sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount", rpc_response_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"}[5m])) or vector(0)) / sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount"}[5m])) >= 0) or vector(0)
+              expr: ((sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount", rpc_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"}[5m])) or vector(0)) / sum(rate(rpc_server_call_duration_count{job="wallet", rpc_method!="wallet.v1.Wallet/WatchAccount"}[5m])) >= 0) or vector(0)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -79,7 +79,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: ((sum(rate(rpc_server_call_duration_count{job="ledger", rpc_method!="ledger.v1.Ledger/WatchAccount", rpc_response_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"}[5m])) or vector(0)) / sum(rate(rpc_server_call_duration_count{job="ledger", rpc_method!="ledger.v1.Ledger/WatchAccount"}[5m])) >= 0) or vector(0)
+              expr: ((sum(rate(rpc_server_call_duration_count{job="ledger", rpc_method!="ledger.v1.Ledger/WatchAccount", rpc_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"}[5m])) or vector(0)) / sum(rate(rpc_server_call_duration_count{job="ledger", rpc_method!="ledger.v1.Ledger/WatchAccount"}[5m])) >= 0) or vector(0)
           - refId: B
             datasourceUid: __expr__
             model:

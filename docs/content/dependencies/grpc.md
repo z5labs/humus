@@ -723,7 +723,7 @@ retries transparently. A stream is one span, from its opening to its end.
   such as `cart.v1.CartService/AddItem`.
 - **It carries the attributes of OpenTelemetry's RPC semantic
   conventions,** among them `rpc.system.name`, which is `grpc`,
-  `rpc.method`, and `rpc.response.status_code`, the name of the call's code,
+  `rpc.method`, and `rpc.status_code`, the name of the call's code,
   such as `UNAVAILABLE`.
 - **Its status is `Error` for every code other than `OK`:** otelgrpc counts
   every failed call as an error on the client's side, `NotFound` included,
@@ -732,7 +732,7 @@ retries transparently. A stream is one span, from its opening to its end.
 **A call the breaker rejected still has a span.** Nothing reached grpc-go,
 so otelgrpc makes none, and the `Client` starts one of its own, under the
 scope `github.com/z5labs/humus/grpc/grpcclient`, named and attributed as
-otelgrpc names an attempt's span, with `rpc.response.status_code`
+otelgrpc names an attempt's span, with `rpc.status_code`
 `UNAVAILABLE`, and with `server.address` and `server.port` taken from
 `Addr`, since no connection was made. It ends at once, with status `Error`
 and the rejection's message.
