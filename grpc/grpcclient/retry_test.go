@@ -99,7 +99,7 @@ func TestClient_retries_Unavailable(t *testing.T) {
 		require.Len(t, spans, 3, "one client span for each attempt")
 		var codes []string
 		for _, span := range spans {
-			codes = append(codes, attrs(span)["rpc.response.status_code"].AsString())
+			codes = append(codes, attrs(span)["rpc.status_code"].AsString())
 		}
 		require.ElementsMatch(t, []string{"UNAVAILABLE", "UNAVAILABLE", "OK"}, codes)
 	})

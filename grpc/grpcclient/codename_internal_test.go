@@ -13,7 +13,7 @@ import (
 )
 
 // TestCodeName checks codeName against gRPC's canonical names, which
-// otelgrpc writes in rpc.response.status_code.
+// otelgrpc writes in rpc.status_code.
 func TestCodeName(t *testing.T) {
 	t.Parallel()
 	canonical := map[codes.Code]string{

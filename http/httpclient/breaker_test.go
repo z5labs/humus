@@ -276,9 +276,14 @@ func TestClient_a_rejected_attempts_span_and_metric(t *testing.T) {
 		require.NoError(t, err)
 		duration := histogram[float64](t, rm, "http.client.request.duration")
 		require.Len(t, duration.DataPoints, 2, "the 500s and the rejection")
-		var rejections []metricdata.HistogramDataPoint[float64]
+		// A rejected attempt has no response, so its data point is the one
+		// with no status code. The 500s' has their status code, and
+		// otelhttp writes it as their error.type too.
+		var rejections, responses []metricdata.HistogramDataPoint[float64]
 		for _, dp := range duration.DataPoints {
-			if _, ok := dp.Attributes.Value("error.type"); ok {
+			if _, ok := dp.Attributes.Value("http.response.status_code"); ok {
+				responses = append(responses, dp)
+			} else {
 				rejections = append(rejections, dp)
 			}
 		}
@@ -286,10 +291,16 @@ func TestClient_a_rejected_attempts_span_and_metric(t *testing.T) {
 		require.EqualValues(t, 1, rejections[0].Count)
 		// otelhttp names the type in a data point's error.type with its
 		// package path, and on a span as Go prints it.
-		errType, _ := rejections[0].Attributes.Value("error.type")
+		errType, found := rejections[0].Attributes.Value("error.type")
+		require.True(t, found)
 		require.Equal(t, "github.com/z5labs/bedrock/circuit.RejectedError", errType.AsString())
-		_, found = rejections[0].Attributes.Value("http.response.status_code")
-		require.False(t, found)
+		require.Len(t, responses, 1, "data points: %+v", duration.DataPoints)
+		require.EqualValues(t, 5, responses[0].Count)
+		code, _ := responses[0].Attributes.Value("http.response.status_code")
+		require.EqualValues(t, http.StatusInternalServerError, code.AsInt64())
+		errType, found = responses[0].Attributes.Value("error.type")
+		require.True(t, found)
+		require.Equal(t, "500", errType.AsString())
 	})
 }
 

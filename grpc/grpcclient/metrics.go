@@ -14,7 +14,7 @@ import (
 	"github.com/z5labs/bedrock/retry"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
 // The keys of the attributes humus defines for its instruments and the

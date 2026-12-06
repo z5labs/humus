@@ -23,7 +23,7 @@ import (
 
 const (
 	clientScopes = `otel_scope_name=~"github.com/z5labs/humus/(grpc/grpcclient|httpclient)"`
-	serverCodes  = `rpc_response_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"`
+	serverCodes  = `rpc_status_code=~"UNKNOWN|DEADLINE_EXCEEDED|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS"`
 	inNamespace  = `k8s_namespace_name="wallet"`
 )
 

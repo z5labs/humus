@@ -276,6 +276,9 @@ func histogram[N int64 | float64](t *testing.T, rm metricdata.ResourceMetrics, n
 
 func TestClient_measures_each_attempt(t *testing.T) {
 	t.Run("a call has a data point with its status code", func(t *testing.T) {
+		// otelhttp reads its opt-in metrics from the environment; clear
+		// it so the test sees otelhttp's default.
+		t.Setenv("OTEL_GO_X_HTTP_METRICS_OPTIN", "")
 		synctest.Test(t, func(t *testing.T) {
 			h := humustest.NewHost(t)
 			ca := humustest.NewCA(t)
@@ -297,9 +300,18 @@ func TestClient_measures_each_attempt(t *testing.T) {
 			_, found = dp.Attributes.Value("error.type")
 			require.False(t, found)
 
-			size := histogram[int64](t, rm, "http.client.request.body.size")
-			require.Len(t, size.DataPoints, 1)
-			require.EqualValues(t, 1, size.DataPoints[0].Count)
+			// By default, otelhttp records http.client.request.body.size
+			// only when the process opts in, which humus never does.
+			var names []string
+			for _, sm := range rm.ScopeMetrics {
+				if sm.Scope.Name != otelhttp.ScopeName {
+					continue
+				}
+				for _, m := range sm.Metrics {
+					names = append(names, m.Name)
+				}
+			}
+			require.Equal(t, []string{"http.client.request.duration"}, names)
 		})
 	})
 

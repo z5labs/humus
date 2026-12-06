@@ -109,7 +109,7 @@ func TestClient_traces_each_attempt(t *testing.T) {
 			a := attrs(span)
 			require.Equal(t, "grpc", a["rpc.system.name"].AsString())
 			require.Equal(t, emptyCallSpan, a["rpc.method"].AsString())
-			require.Equal(t, "OK", a["rpc.response.status_code"].AsString())
+			require.Equal(t, "OK", a["rpc.status_code"].AsString())
 		})
 	})
 
@@ -134,7 +134,7 @@ func TestClient_traces_each_attempt(t *testing.T) {
 			spans := otelgrpcSpans(tel, trace.SpanKindClient)
 			require.Len(t, spans, 1)
 			require.Equal(t, "grpc.testing.TestService/StreamingOutputCall", spans[0].Name())
-			require.Equal(t, "OK", attrs(spans[0])["rpc.response.status_code"].AsString())
+			require.Equal(t, "OK", attrs(spans[0])["rpc.status_code"].AsString())
 		})
 	})
 }
@@ -152,7 +152,7 @@ func TestClient_sets_the_span_status_Error_for_every_code_but_OK(t *testing.T) {
 			spans := otelgrpcSpans(tel, trace.SpanKindClient)
 			require.Len(t, spans, 1)
 			require.Equal(t, otelcodes.Error, spans[0].Status().Code)
-			require.Equal(t, "NOT_FOUND", attrs(spans[0])["rpc.response.status_code"].AsString())
+			require.Equal(t, "NOT_FOUND", attrs(spans[0])["rpc.status_code"].AsString())
 		})
 	})
 
@@ -169,7 +169,7 @@ func TestClient_sets_the_span_status_Error_for_every_code_but_OK(t *testing.T) {
 			for _, span := range spans {
 				require.Equal(t, emptyCallSpan, span.Name())
 				require.Equal(t, otelcodes.Error, span.Status().Code)
-				require.Equal(t, "UNAVAILABLE", attrs(span)["rpc.response.status_code"].AsString())
+				require.Equal(t, "UNAVAILABLE", attrs(span)["rpc.status_code"].AsString())
 			}
 		})
 	})

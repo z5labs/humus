@@ -384,7 +384,7 @@
 // call. The Client starts one of its own, a child of the span in the
 // call's context, under the scope github.com/z5labs/humus/grpc/grpcclient.
 // It has kind client, and is named and attributed as otelgrpc names an
-// attempt's span, with rpc.response.status_code UNAVAILABLE, and with
+// attempt's span, with rpc.status_code UNAVAILABLE, and with
 // server.address and server.port taken from Addr, since no connection was
 // made. It ends at once, with status Error and the rejection's message.
 //
@@ -514,7 +514,7 @@
 // the full method without its leading slash, such as
 // "cart.v1.CartService/AddItem", and carries the attributes of
 // OpenTelemetry's RPC semantic conventions, among them rpc.system.name,
-// which is grpc, rpc.method, and rpc.response.status_code, the name of the
+// which is grpc, rpc.method, and rpc.status_code, the name of the
 // call's code, such as UNAVAILABLE. Its status is Error for every code other than
 // OK: otelgrpc counts every failed call as an error on the client's side,
 // NotFound included, unlike on a server's.
@@ -609,7 +609,7 @@
 // the point, which matches fit.ErrInjected. grpc-go isn't called, so
 // otelgrpc makes no span for it: the Client records one of its own, in its
 // own scope, named and attributed as a rejected call's is, with
-// rpc.response.status_code UNAVAILABLE and the error.type
+// rpc.status_code UNAVAILABLE and the error.type
 // github.com/z5labs/humus/fault.InjectedError.
 //
 // A delay is waited before grpc-go is called, inside Timeout, and then the

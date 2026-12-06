@@ -244,7 +244,7 @@ func TestClient_breaker_opens_rejects_and_closes(t *testing.T) {
 			a := attrs(span)
 			require.Equal(t, "grpc", a["rpc.system.name"].AsString())
 			require.Equal(t, emptyCallSpan, a["rpc.method"].AsString())
-			require.Equal(t, "UNAVAILABLE", a["rpc.response.status_code"].AsString())
+			require.Equal(t, "UNAVAILABLE", a["rpc.status_code"].AsString())
 			require.Equal(t, "backend", a["server.address"].AsString())
 			require.EqualValues(t, 9090, a["server.port"].AsInt64())
 

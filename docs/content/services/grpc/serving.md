@@ -658,7 +658,7 @@ so an RPC joins its caller's trace. The propagator comes from the telemetry
 and `tracestate`, and `baggage`, with `telemetry.New`'s. The span carries the
 attributes of OpenTelemetry's RPC semantic conventions, among them
 `rpc.system.name`, `rpc.method`, `server.port` and
-`rpc.response.status_code`.
+`rpc.status_code`.
 
 **Its status is `Error` for the codes that are the server's errors:**
 `Unknown`, `DeadlineExceeded`, `Unimplemented`, `Internal`, `Unavailable` and

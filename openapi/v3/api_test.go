@@ -22,6 +22,7 @@ import (
 	"github.com/z5labs/bedrock/bedrocktest"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/log"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -739,7 +740,15 @@ func TestAPI_answers_other_errors_with_the_catch_all(t *testing.T) {
 			s.stop()
 			spans := serverSpans(s.tel)
 			require.Len(t, spans, 1)
-			require.Equal(t, []string{"context canceled"}, exceptionMessages(spans[0]))
+			// The handler's error, then the error of the catch-all's
+			// answer, whose write failed because the client had gone. That
+			// one is net/http's, and its wording depends on when the
+			// stream closed.
+			msgs := exceptionMessages(spans[0])
+			require.Len(t, msgs, 2, "exceptions: %q", msgs)
+			require.Equal(t, "context canceled", msgs[0])
+			require.Equal(t, codes.Error, spans[0].Status().Code)
+			require.Equal(t, "response failed", spans[0].Status().Description)
 			require.Empty(t, records(s.tel))
 		})
 	})
