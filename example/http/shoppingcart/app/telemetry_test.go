@@ -283,11 +283,6 @@ func TestInit_puts_no_bearer_token_on_a_span_or_a_log_record(t *testing.T) {
 	})
 }
 
-type resourceAttr struct {
-	Key   string
-	Value struct{ Value any }
-}
-
 func TestBuildTelemetry_names_the_service_cart_and_nothing_else(t *testing.T) {
 	for name, tc := range map[string]struct {
 		env  map[string]string
@@ -307,11 +302,9 @@ func TestBuildTelemetry_names_the_service_cart_and_nothing_else(t *testing.T) {
 			span.End()
 			require.NoError(t, sdk.Shutdown(context.Background()))
 
-			var exported struct{ Resource []resourceAttr }
+			var exported struct{ Resource map[string]any }
 			require.NoError(t, json.NewDecoder(&stdout).Decode(&exported))
-			require.Len(t, exported.Resource, 1, "%+v", exported.Resource)
-			require.Equal(t, "service.name", exported.Resource[0].Key)
-			require.Equal(t, tc.want, exported.Resource[0].Value.Value)
+			require.Equal(t, map[string]any{"service.name": tc.want}, exported.Resource)
 		})
 	}
 }
