@@ -686,10 +686,12 @@ partitions' new owner processes the uncommitted records again. What keeps a
 commit of theirs from moving the new owner's committed offset depends on the
 group's protocol.
 
-**Under the classic protocol, it is the member-ID guard.** franz-go may
-report the partitions as lost or, when it learns of the fence from a refused
-commit and rejoins the group as a new member, as revoked. Kafka checks a
-commit's member ID and generation, but not who owns the partition, so it
+**Under the classic protocol, it is the member-ID guard.** franz-go reports
+the partitions the member still holds as lost when Kafka refuses its
+heartbeat or, when it learns of the fence from a refused commit, its rejoin,
+and then rejoins the group as a new member. Under an eager assignor, the
+rebalance the member was fenced out in has revoked them already. Kafka checks
+a commit's member ID and generation, but not who owns the partition, so it
 would accept a commit from the rejoined member for a partition another member
 now owns. So the Service sends a partition's commit only under the member ID
 the partition is held under: that of the rebalance that assigned it, or of a

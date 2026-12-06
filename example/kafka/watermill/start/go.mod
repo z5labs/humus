@@ -9,8 +9,8 @@ require (
 	github.com/ThreeDotsLabs/watermill v1.5.3
 	github.com/ThreeDotsLabs/watermill-kafka/v3 v3.1.4
 	github.com/stretchr/testify v1.12.1
-	github.com/twmb/franz-go v1.22.3
-	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261127044302-899cc3164d3c
+	github.com/twmb/franz-go v1.22.4
+	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261202171748-8112c51a2cb3
 	github.com/z5labs/humus/example/kafka/watermill/cases v0.0.0-00010101000000-000000000000
 )
 
@@ -38,8 +38,8 @@ require (
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/rcrowley/go-metrics v0.0.0-20250401214520-65e299d6c5c9 // indirect
 	github.com/sony/gobreaker v1.0.0 // indirect
-	github.com/twmb/franz-go/pkg/kadm v1.20.0 // indirect
-	github.com/twmb/franz-go/pkg/kmsg v1.15.2 // indirect
+	github.com/twmb/franz-go/pkg/kadm v1.20.1 // indirect
+	github.com/twmb/franz-go/pkg/kmsg v1.15.3 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
