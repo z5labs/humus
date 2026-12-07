@@ -25,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: headless-shell
-          image: docker.io/chromedp/headless-shell:160.0.8195.7@sha256:5786bd0dbef8d7f64aa062b4ebd277a71271dd4413c70a8df5ae763057966e5b
+          image: docker.io/chromedp/headless-shell:160.0.8195.7@sha256:25af4b7b775bcdacd7b4b7e9e7474fe323910a42d4fa81b1bc0ddff8f245f2cc
           args:
             - --disable-dev-shm-usage
             - --user-data-dir=/tmp/profile
