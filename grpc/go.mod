@@ -13,7 +13,7 @@ require (
 	github.com/z5labs/bedrock/fit v0.28.0
 	github.com/z5labs/bedrock/host v0.28.0
 	github.com/z5labs/bedrock/retry v0.28.0
-	github.com/z5labs/humus v0.19.0
+	github.com/z5labs/humus v0.19.1
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/log v1.48.0
