@@ -89,7 +89,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -163,7 +163,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -218,7 +218,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -298,7 +298,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -361,7 +361,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -469,7 +469,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -507,7 +507,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -547,7 +547,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -592,7 +592,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -638,7 +638,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -681,7 +681,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -747,7 +747,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -822,7 +822,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -877,7 +877,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -948,7 +948,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1000,7 +1000,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1076,7 +1076,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1130,7 +1130,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1201,7 +1201,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1250,7 +1250,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1321,7 +1321,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1371,7 +1371,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1418,7 +1418,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1476,7 +1476,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1562,7 +1562,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache
@@ -1664,7 +1664,7 @@ jobs:
 
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
           with:
-            go-version: '1.27.4'
+            go-version: '1.27.5'
             cache: false
 
         - id: go-cache

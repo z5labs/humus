@@ -199,7 +199,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
 
       # --list checks the version, and the module paths at main, without
@@ -423,7 +423,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
 
       - name: Tag every module
@@ -446,7 +446,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
 
       # The proxy fetches a version it has not seen from GitHub on demand, so a
