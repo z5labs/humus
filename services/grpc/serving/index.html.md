@@ -250,6 +250,7 @@ humus's transport credentials:
 
 | Option | Why |
 |---|---|
+| `grpc.StatsHandler`, with one that tells `Shutdown` which RPCs are running | see [A client that has stopped receiving](#a-client-that-has-stopped-receiving) |
 | `grpc.StatsHandler`, with otelgrpc's server handler | traces and metrics, from `s.Telemetry`: see [Telemetry](#telemetry) |
 | `grpc.ChainUnaryInterceptor` and `grpc.ChainStreamInterceptor`, with panic recovery, and for streams the context that `Shutdown` cancels | see [Panics](#panics) and [Streams at shutdown](#streams-at-shutdown) |
 | `grpc.WaitForHandlers(true)` | `Stop` waits for every handler to return, so no handler outlives `Shutdown` |
@@ -338,9 +339,11 @@ of a humus App:
 - **`Shutdown` calls `GracefulStop`.** That stops accepting connections, sends
   every client a GOAWAY, and waits for the RPCs in flight to finish. gRPC
   connections are long-lived, and the GOAWAY is what moves a client off a
-  terminating pod: it opens its next connection elsewhere. **Once every
-  connection has sent its GOAWAY, `Shutdown` ends every stream,** as
-  [Streams at shutdown](#streams-at-shutdown) describes.
+  terminating pod: it opens its next connection elsewhere. **Once a
+  connection has sent its GOAWAY, `Shutdown` ends every stream on it,** as
+  [Streams at shutdown](#streams-at-shutdown) describes. It closes the
+  connection of [a client that has stopped receiving](#a-client-that-has-stopped-receiving)
+  after half of the grace period.
 - **When the grace period runs out first, `Shutdown` calls `Stop`,** which
   closes every connection and cancels every RPC's context. With
   `grpc.WaitForHandlers(true)`, which humus sets, `Stop` then waits for every
@@ -364,11 +367,11 @@ A stream that runs until its client leaves, such as a subscription, would hold
 So `Shutdown` ends every stream, with a status the client can act on. A stream
 interceptor of humus's gives every streaming RPC's handler a context of its
 own, derived from the RPC's, which `Shutdown` cancels. That covers server,
-client and bidirectional streams. Once every connection has sent its client a
-GOAWAY:
+client and bidirectional streams. Once a connection has sent its client a
+GOAWAY, whatever state the other connections are in:
 
-- **`Shutdown` cancels the context of every stream in flight.** A stream that
-  starts after that gets a context that is already cancelled;
+- **`Shutdown` cancels the context of every stream in flight on it.** A stream
+  that starts after that gets a context that is already cancelled;
 - **when a handler then returns nil, an error that is `context.Canceled`, or a
   status with `codes.Canceled`,** the stream ends with `codes.Unavailable` and
   the message `server is shutting down`. Without that, grpc-go would end it
@@ -416,6 +419,35 @@ The streams are cancelled at `Shutdown`, after the drain, and not when
 `Serve`'s context is done. During the drain, a load balancer may still
 route a client that reconnects back to this pod.
 
+### A client that has stopped receiving
+
+A client that has stopped receiving can't be sent that status. Its
+flow-control window, or its full socket, holds back the responses it hasn't
+received, and the status waits behind them. A handler in `Send` waits for the
+client too, and doesn't see its context. **So `Shutdown` gives such a client
+half of the grace period, 7.5s of the default 15s, and then closes its
+connection:**
+
+- **the wait starts once no handler is running on the connection,** but for
+  those of streams in `Send`, so a unary RPC on it still finishes. It is half
+  of what is left of the grace period by then;
+- **the wait starts again each time the connection sends part of a response,**
+  so a client that is only slow to receive isn't cut off;
+- **a client that receives again before the wait is over** gets the responses,
+  and then `server is shutting down`. One that receives after it gets what had
+  reached it, and then `Unavailable`, with grpc-go's message for a lost
+  connection;
+- **a handler in `Send`** gets an error from it, and its context is done;
+- **a connection that can't send even its GOAWAY,** because its socket is
+  full, has the contexts of its streams cancelled after the same wait.
+
+The App then exits 0, and the streams of every other client have ended on
+time.
+
+A handler that sends in a loop looks at its context between sends: to a client
+that is receiving, `Send` keeps succeeding after `Shutdown` has cancelled the
+context.
+
 ### A handler blocked in `Recv`
 
 A handler sees the shutdown through its context. The Service doesn't make
@@ -448,11 +480,13 @@ on a host of its own calls `humus.MainOn(acquire, init, append(grpcserver.Defaul
 - **A grace period of 15s**, rather than `humus.Main`'s 20s, so that the drain
   fits in the same budget. It gives unary RPCs, and stream handlers ending on
   their contexts, time to finish once `Shutdown` has sent every client a
-  GOAWAY. Streams that never end don't use it up, since `Shutdown` ends them.
+  GOAWAY. Streams that never end don't use it up, since `Shutdown` ends them,
+  and a client that has stopped receiving uses up half of it.
 
 From SIGTERM, then: the Service serves through the 5s drain; `Shutdown` then
 sends every client a GOAWAY, ends every stream, waits up to 15s for the RPCs
-in flight, and stops what is left; and the telemetry's shutdown, `telemetry.Settings.ShutdownTimeout`,
+in flight, closes the connection of a client that has stopped receiving after
+7.5s, 12.5s after SIGTERM, and stops what is left when the 15s are over; and the telemetry's shutdown, `telemetry.Settings.ShutdownTimeout`,
 takes up to 5s more. The worst case is 25s, the budget that `humus.Main` keeps
 within Kubernetes' default `terminationGracePeriodSeconds` of 30s. A service
 whose RPCs all finish during the drain exits 5s after SIGTERM, when the drain
@@ -630,7 +664,7 @@ verifier's error ends with, verifying JWTs with `auth/jwt`, and testing.
 ## Telemetry
 
 The Service takes everything from the Setup's telemetry, and never reads or
-sets OpenTelemetry's globals. The first of humus's options is a stats handler,
+sets OpenTelemetry's globals. One of humus's options is a stats handler,
 OpenTelemetry's gRPC instrumentation,
 [otelgrpc](https://pkg.go.dev/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc),
 given the `TracerProvider`, the `MeterProvider` and the `Propagator` of

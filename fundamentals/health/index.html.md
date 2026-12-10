@@ -391,8 +391,10 @@ probes: grpchealth.Settings{
 The port stays plaintext until Kubernetes' `grpc` probes use TLS without a
 feature gate. TLS is made required on it then, by a proposal of its own.
 `Shutdown` stops the server gracefully, and ends every stream, a `Watch`
-included, with `Unavailable` once it has sent every client a GOAWAY, as a
-`grpcserver.Service` does.
+included, with `Unavailable` once it has sent the stream's client a GOAWAY, as
+a `grpcserver.Service` does. Like one, it closes the connection of
+[a client that has stopped receiving](/humus/services/grpc/serving/#a-client-that-has-stopped-receiving)
+after half of the grace period.
 
 ### The HTTP answers
 
