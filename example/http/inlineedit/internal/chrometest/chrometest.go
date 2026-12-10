@@ -54,7 +54,7 @@ func (i image) String() string {
 	return i.depName + ":" + i.version + "@" + i.digest
 }
 
-var headlessShell = image{datasource: "docker", depName: "docker.io/chromedp/headless-shell", version: "160.0.8195.7", digest: "sha256:25af4b7b775bcdacd7b4b7e9e7474fe323910a42d4fa81b1bc0ddff8f245f2cc"}
+var headlessShell = image{datasource: "docker", depName: "docker.io/chromedp/headless-shell", version: "161.0.8198.0", digest: "sha256:c63c2657b82b26c70d617ba2fa164a40e4105b63addf67a4e01d99ed845cea55"}
 
 const (
 	devtoolsPort = "9222/tcp"
