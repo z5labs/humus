@@ -20,8 +20,8 @@ require (
 	github.com/z5labs/bedrock/fit v0.28.0
 	github.com/z5labs/bedrock/host v0.28.0
 	github.com/z5labs/bedrock/retry v0.28.0
-	github.com/z5labs/humus v0.19.0
-	github.com/z5labs/humus/queue/kafka v0.19.0
+	github.com/z5labs/humus v0.19.1
+	github.com/z5labs/humus/queue/kafka v0.19.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
