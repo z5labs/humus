@@ -23,11 +23,17 @@
 //
 // Inside the recovering stream interceptor, a second one gives every
 // streaming RPC's handler a context of its own, derived from the RPC's,
-// which Shutdown cancels once every connection has written its client a
+// which Shutdown cancels once the RPC's connection has written its client a
 // GOAWAY. A stream whose handler then returns nil or a context error ends
 // with codes.Unavailable and the message "server is shutting down", in
 // trailers that follow the GOAWAY, so a client that opens the stream again
 // opens it on a new connection. Unary RPCs are not cancelled.
+//
+// A client that has stopped receiving never gets those trailers, and may
+// hold a handler in Send. Shutdown gives it half of what is left of the
+// grace period, and then closes its connection. A stats handler, the
+// server's first, tells Shutdown which RPCs are running on each connection,
+// so it closes none that has a handler doing anything but Send.
 //
 // StripUnary and StripStream are the interceptors that strip the failure
 // scenario an RPC carries from a caller the end user doesn't trust. New
@@ -56,10 +62,9 @@ import (
 // Server is a *grpc.Server, its listener, and the state that makes it a
 // humus.Service. It is safe for concurrent use.
 type Server struct {
-	ln      net.Listener
-	srv     *grpc.Server
-	streams *streams
-	conns   *conns
+	ln    net.Listener
+	srv   *grpc.Server
+	conns *conns
 
 	// mu orders RegisterService against Serve, so a registration either
 	// happens before Serve or is refused: grpc-go exits the process on one
@@ -81,9 +86,11 @@ type Network interface {
 }
 
 // New listens on addr with n.ListenTCP over "tcp", with ctx, which bounds
-// the lookup of addr's host, and builds the server with grpc.WaitForHandlers(true), a unary and a stream interceptor
-// that recover a panic, a stream interceptor inside it that gives each
-// stream's handler a context Shutdown cancels, then opts, and then
+// the lookup of addr's host, and builds the server with
+// grpc.WaitForHandlers(true), a stats handler that records which RPCs are
+// running on each connection, a unary and a stream interceptor that recover
+// a panic, a stream interceptor inside it that gives each stream's handler a
+// context Shutdown cancels, then opts, and then
 // grpc.Creds with tc, or with insecure credentials, for plain text, if tc
 // is nil. A grpc.Creds in opts has no effect. A failure to listen, such as
 // EADDRINUSE, is its error. It registers a function with s.OnStop that
@@ -109,6 +116,9 @@ func New(ctx context.Context, s *humus.Setup, n Network, scope, addr string, tc 
 	// return and no handler outlives Shutdown. An option in opts may
 	// still replace it.
 	//
+	// rpcStats comes before any stats handler in opts, so each of them sees
+	// the AuthInfo of tc, without the conn that creds adds to it.
+	//
 	// The recovering interceptors come before opts, so they are the
 	// outermost interceptors, and a panic of an interceptor in opts is
 	// recovered too. A stats handler is not an interceptor, and stays
@@ -126,20 +136,19 @@ func New(ctx context.Context, s *humus.Setup, n Network, scope, addr string, tc 
 		tc = insecure.NewCredentials()
 	}
 	logger := s.Telemetry.LoggerProvider.Logger(scope)
-	st := newStreams()
 	cs := newConns()
-	all := make([]grpc.ServerOption, 0, 3+len(opts)+1)
+	all := make([]grpc.ServerOption, 0, 4+len(opts)+1)
 	all = append(all,
 		grpc.WaitForHandlers(true),
+		grpc.StatsHandler(rpcStats{}),
 		grpc.ChainUnaryInterceptor(recoverUnary(logger)),
-		grpc.ChainStreamInterceptor(recoverStream(logger), st.interceptor()),
+		grpc.ChainStreamInterceptor(recoverStream(logger), endStreams),
 	)
 	all = append(all, opts...)
 	all = append(all, grpc.Creds(creds{TransportCredentials: tc}))
 	return &Server{
 		ln:      &listener{Listener: ln, conns: cs},
 		srv:     grpc.NewServer(all...),
-		streams: st,
 		conns:   cs,
 		stopped: make(chan struct{}),
 	}, nil
@@ -215,13 +224,24 @@ func (s *Server) Serve(context.Context) error {
 // First it closes every connection still in its handshake, and every one
 // accepted after, since grpc-go sends no GOAWAY until every handshake has
 // ended. Then GracefulStop stops accepting connections, sends every client
-// a GOAWAY, and waits for the RPCs in flight. Once every connection has
-// written its GOAWAY, Shutdown cancels the context of every stream's
-// handler, and of every stream that starts after, and a stream whose
-// handler then returns nil or a context error ends with codes.Unavailable.
-// Its trailers follow the GOAWAY on its connection, so a client has read
-// the GOAWAY when the stream ends, and a stream it opens again goes on a
-// new connection.
+// a GOAWAY, and waits for the RPCs in flight. Once a connection has written
+// its GOAWAY, whatever state the others are in, Shutdown cancels the
+// context of the handler of every stream on it, and of every stream that
+// starts after, and a stream whose handler then returns nil or a context
+// error ends with codes.Unavailable. Its trailers follow the GOAWAY on its
+// connection, so a client has read the GOAWAY when the stream ends, and a
+// stream it opens again goes on a new connection.
+//
+// A client that has stopped receiving holds its connection open: its
+// streams' trailers wait behind the responses it hasn't received, and a
+// handler in Send waits for it too. Once no handler is running on a
+// connection, but for those in Send, Shutdown gives its client half of the
+// time left until ctx's deadline, and starts again each time it writes part
+// of a response to it. Then it closes the connection, which ends its
+// streams, and the client gets codes.Unavailable. A connection that can't
+// write its GOAWAY for as long has its streams cancelled without it.
+// Neither is an error. If ctx has no deadline, Shutdown waits for such a
+// client until ctx is done.
 //
 // If ctx is done first, or is done already, it cancels the streams, and
 // calls Stop, which closes every connection and cancels every RPC, waits
@@ -241,22 +261,14 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	// GracefulStop nor Stop closes it.
 	defer func() { _ = closeListener(s.ln) }()
 
-	wentAway := s.conns.goingAway()
+	deadline, _ := ctx.Deadline()
+	s.conns.shutdown(deadline)
 	if ctx.Err() == nil {
 		stopped := make(chan struct{})
 		go func() {
 			defer close(stopped)
 			s.srv.GracefulStop()
 		}()
-		// GracefulStop returns once every connection has closed, by when
-		// each has settled. stopped is a backstop, so that Shutdown never
-		// waits on wentAway after GracefulStop has returned.
-		select {
-		case <-wentAway:
-		case <-stopped:
-		case <-ctx.Done():
-		}
-		s.streams.stop()
 		select {
 		case <-stopped:
 			return nil
@@ -264,13 +276,18 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		}
 		// Stop ends the GracefulStop still running, and waits for every
 		// handler, so stopped is closed soon after.
-		s.srv.Stop()
+		s.stop()
 		<-stopped
 	} else {
-		s.streams.stop()
-		s.srv.Stop()
+		s.stop()
 	}
 	return fmt.Errorf("shutting down: %w", ctx.Err())
+}
+
+// stop cancels every stream, then calls Stop.
+func (s *Server) stop() {
+	s.conns.stopStreams()
+	s.srv.Stop()
 }
 
 // awaitShutdown waits for the first Shutdown to return. If ctx is done
@@ -288,7 +305,7 @@ func (s *Server) awaitShutdown(ctx context.Context) error {
 		return nil
 	case <-ctx.Done():
 	}
-	s.srv.Stop()
+	s.stop()
 	<-s.stopped
 	return fmt.Errorf("shutting down: %w", ctx.Err())
 }

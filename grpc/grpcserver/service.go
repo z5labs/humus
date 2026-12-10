@@ -52,9 +52,10 @@ type Network interface {
 // server. A failure to listen, such as EADDRINUSE, is its error, so it fails
 // the end user's Init.
 //
-// The first of humus's options is a stats handler, otelgrpc's, that traces
-// and measures every RPC with s.Telemetry's TracerProvider, MeterProvider
-// and Propagator. A grpc.StatsHandler in opts is added after it.
+// humus's options add a stats handler, otelgrpc's, that traces and measures
+// every RPC with s.Telemetry's TracerProvider, MeterProvider and Propagator.
+// Another one, before it, tells Shutdown which RPCs are running. A
+// grpc.StatsHandler in opts is added after both.
 //
 // humus's options also add a unary and a stream interceptor, the
 // outermost ones, that recover a panic of an RPC and fail only that RPC,
@@ -79,10 +80,9 @@ func NewService(ctx context.Context, s *humus.Setup, n Network, settings Setting
 		return nil, fmt.Errorf("grpcserver: NewService: %w", err)
 	}
 
-	// The stats handler comes first, so it is the first one grpc-go calls,
-	// and a stats handler in opts is a second one. Every provider and the
-	// propagator are passed, so otelgrpc never falls back to
-	// OpenTelemetry's globals.
+	// The stats handler comes before opts, so grpc-go calls it before any
+	// stats handler in opts. Every provider and the propagator are passed,
+	// so otelgrpc never falls back to OpenTelemetry's globals.
 	//
 	// server.New adds the credentials after opts, so grpc-go keeps them
 	// over any grpc.Creds in opts. credentials.NewTLS clones the config,
@@ -158,12 +158,19 @@ func (svc *Service) Serve(ctx context.Context) error {
 
 // Shutdown stops the server gracefully: it closes every connection still
 // in its TLS handshake, stops accepting connections, sends every client a
-// GOAWAY, and waits for the RPCs in flight. Once every connection has sent
-// its GOAWAY, it ends every streaming RPC: it cancels each stream handler's
-// context, and a stream whose handler then returns nil or a context error
-// ends with codes.Unavailable. If ctx is done first, it closes every
-// connection, cancels every RPC, waits for every handler to return, and
-// returns an error that wraps ctx's error.
+// GOAWAY, and waits for the RPCs in flight. Once a connection has sent its
+// GOAWAY, it ends every streaming RPC on it: it cancels each stream
+// handler's context, and a stream whose handler then returns nil or a
+// context error ends with codes.Unavailable.
+//
+// It gives a client that has stopped receiving half of the time left until
+// ctx's deadline, and then closes its connection, which is no error. The
+// package doc describes both under Streams at shutdown. If ctx has no
+// deadline, it waits for such a client until ctx is done.
+//
+// If ctx is done first, it closes every connection, cancels every RPC,
+// waits for every handler to return, and returns an error that wraps ctx's
+// error.
 func (svc *Service) Shutdown(ctx context.Context) error {
 	if err := svc.srv.Shutdown(ctx); err != nil {
 		return fmt.Errorf("grpcserver: %w", err)

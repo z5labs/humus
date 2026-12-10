@@ -149,8 +149,10 @@ func (svc *Service) Serve(ctx context.Context) error {
 // Shutdown marks the Service not ready for good, then stops the server
 // gracefully: it closes every connection still in its handshake, stops
 // accepting connections, sends every client a GOAWAY, and waits for the
-// RPCs in flight. Once every connection has sent its GOAWAY, it ends every
-// stream, a Watch included, with codes.Unavailable. If ctx is done first,
+// RPCs in flight. Once a connection has sent its GOAWAY, it ends every
+// stream on it, a Watch included, with codes.Unavailable. It gives a client
+// that has stopped receiving half of the time left until ctx's deadline,
+// and then closes its connection, which is no error. If ctx is done first,
 // or is done already, it closes every connection, cancels every RPC, waits
 // for every handler to return, and returns an error that wraps ctx's
 // error. Calling it again returns nil.
