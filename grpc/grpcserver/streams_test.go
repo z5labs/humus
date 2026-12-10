@@ -7,23 +7,32 @@ package grpcserver_test
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
+	"net"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/z5labs/bedrock"
+	"github.com/z5labs/bedrock/bedrocktest"
 	otelcodes "go.opentelemetry.io/otel/codes"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	testpb "google.golang.org/grpc/interop/grpc_testing"
 	"google.golang.org/grpc/status"
 
 	"github.com/z5labs/humus"
+	"github.com/z5labs/humus/grpc/grpcserver"
 	"github.com/z5labs/humus/grpc/grpcserver/grpcservertest"
 	"github.com/z5labs/humus/humustest"
+	"github.com/z5labs/humus/telemetry"
 )
 
 // subscriber's StreamingOutputCall sends one response, then waits for its
@@ -493,4 +502,565 @@ func TestService_the_end_users_stream_interceptors_see_the_context_Shutdown_canc
 		st := <-exit
 		require.Zero(t, st.Code(), "cause: %v", st.Cause())
 	})
+}
+
+// sender is the sending half of a server stream and of a bidirectional
+// stream.
+type sender interface {
+	Context() context.Context
+	Send(*testpb.StreamingOutputCallResponse) error
+}
+
+// sendingServer's StreamingOutputCall runs send, and sends the time it
+// returned on returned. Its FullDuplexCall runs duplex.
+type sendingServer struct {
+	testpb.UnimplementedTestServiceServer
+
+	send     func(sender) error
+	duplex   func(sender) error
+	returned chan time.Time
+}
+
+func (s sendingServer) StreamingOutputCall(_ *testpb.StreamingOutputCallRequest, stream grpc.ServerStreamingServer[testpb.StreamingOutputCallResponse]) error {
+	err := s.send(stream)
+	s.returned <- time.Now()
+	return err
+}
+
+func (s sendingServer) FullDuplexCall(stream grpc.BidiStreamingServer[testpb.StreamingOutputCallRequest, testpb.StreamingOutputCallResponse]) error {
+	if s.duplex != nil {
+		return s.duplex(stream)
+	}
+	err := s.send(stream)
+	s.returned <- time.Now()
+	return err
+}
+
+func sized(size int) *testpb.StreamingOutputCallResponse {
+	return &testpb.StreamingOutputCallResponse{Payload: &testpb.Payload{Body: make([]byte, size)}}
+}
+
+// sendsThenWaits sends a response of each size, then waits for its context,
+// as doc.go asks a handler to.
+func sendsThenWaits(sizes ...int) func(sender) error {
+	return func(stream sender) error {
+		for _, size := range sizes {
+			if err := stream.Send(sized(size)); err != nil {
+				return err
+			}
+		}
+		<-stream.Context().Done()
+		return stream.Context().Err()
+	}
+}
+
+// sendsUntilDone sends responses of 16 KiB until its context is done, and
+// looks at its context before each one.
+func sendsUntilDone(stream sender) error {
+	for stream.Context().Err() == nil {
+		if err := stream.Send(sized(16 << 10)); err != nil {
+			return err
+		}
+	}
+	return stream.Context().Err()
+}
+
+// sendsInAGoroutine sends as sendsUntilDone does, in a goroutine of its own,
+// and returns as soon as its context is done, as doc.go tells a handler
+// blocked in Recv to receive.
+func sendsInAGoroutine(stream sender) error {
+	sent := make(chan error, 1)
+	go func() { sent <- sendsUntilDone(stream) }()
+	select {
+	case err := <-sent:
+		return err
+	case <-stream.Context().Done():
+		return stream.Context().Err()
+	}
+}
+
+// sendsInAGoroutineAndWaits sends as sendsInAGoroutine does, and waits for
+// its goroutine before it returns, as an errgroup's Wait does.
+func sendsInAGoroutineAndWaits(stream sender) error {
+	sent := make(chan error, 1)
+	go func() { sent <- sendsUntilDone(stream) }()
+	<-stream.Context().Done()
+	return <-sent
+}
+
+// received is a client's stream, of either kind.
+type received interface {
+	Recv() (*testpb.StreamingOutputCallResponse, error)
+}
+
+// end receives from stream until it ends, and returns its status.
+func end(stream received) *status.Status {
+	for {
+		if _, err := stream.Recv(); err != nil {
+			return status.Convert(err)
+		}
+	}
+}
+
+func TestService_Shutdown_ends_a_stream_whose_client_stopped_receiving(t *testing.T) {
+	serverStream := func(t *testing.T, client testpb.TestServiceClient) received {
+		stream, err := client.StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+		require.NoError(t, err)
+		return stream
+	}
+	bidiStream := func(t *testing.T, client testpb.TestServiceClient) received {
+		stream, err := client.FullDuplexCall(t.Context())
+		require.NoError(t, err)
+		return stream
+	}
+	// The drain is 5s, and half of the grace period 7.5s.
+	const atShutdown, afterHalf = 5 * time.Second, 12500 * time.Millisecond
+	for _, tc := range []struct {
+		name string
+		open func(*testing.T, testpb.TestServiceClient) received
+		send func(sender) error
+		// returned and exited are when the handler returned, and the App
+		// exited, from SIGTERM.
+		returned, exited time.Duration
+	}{
+		{"when nothing is left to receive", serverStream, sendsThenWaits(1), atShutdown, atShutdown},
+		{"when a 32 KiB response is left to receive", serverStream, sendsThenWaits(1, 32<<10), atShutdown, atShutdown},
+		{"when a 256 KiB response is left to receive", serverStream, sendsThenWaits(1, 256<<10), atShutdown, afterHalf},
+		{"when its handler is in Send", serverStream, sendsUntilDone, afterHalf, afterHalf},
+		{"when its handler sends in a goroutine and returns at once", serverStream, sendsInAGoroutine, atShutdown, afterHalf},
+		{"when its handler waits for a goroutine in Send", serverStream, sendsInAGoroutineAndWaits, afterHalf, afterHalf},
+		{"when a 256 KiB response of a bidirectional stream is left to receive", bidiStream, sendsThenWaits(1, 256<<10), atShutdown, afterHalf},
+		{"when the handler of a bidirectional stream is in Send", bidiStream, sendsUntilDone, afterHalf, afterHalf},
+		{"when the handler of a bidirectional stream sends in a goroutine and returns at once", bidiStream, sendsInAGoroutine, atShutdown, afterHalf},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ca := humustest.NewCA(t)
+				h := humustest.NewHost(t)
+				srv := sendingServer{send: tc.send, returned: make(chan time.Time, 1)}
+				p, exit := grpcservertest.Start(t, h.Host(), serves(settingsFor(t, ca, ":9090"), srv))
+				<-h.Listening("carts:9090")
+
+				stream := tc.open(t, testpb.NewTestServiceClient(grpcservertest.NewClient(t, h, "carts:9090", ca.Pool())))
+				_, err := stream.Recv()
+				require.NoError(t, err)
+
+				<-p.Notified(syscall.SIGTERM)
+				sigterm := time.Now()
+				p.Signal(syscall.SIGTERM)
+
+				st := <-exit
+				exited := time.Since(sigterm)
+				require.Zero(t, st.Code(), "cause: %v", st.Cause())
+				require.Equal(t, tc.exited, exited)
+				require.Equal(t, tc.returned, (<-srv.returned).Sub(sigterm))
+				got := end(stream)
+				require.Equal(t, codes.Unavailable, got.Code(), got.Message())
+			})
+		})
+	}
+}
+
+// A client that receives again before Shutdown has waited for it for half of
+// the grace period.
+func TestService_Shutdown_ends_a_stream_whose_client_receives_again(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ca := humustest.NewCA(t)
+		h := humustest.NewHost(t)
+		srv := sendingServer{send: sendsUntilDone, returned: make(chan time.Time, 1)}
+		p, exit := grpcservertest.Start(t, h.Host(), serves(settingsFor(t, ca, ":9090"), srv))
+		<-h.Listening("carts:9090")
+
+		client := testpb.NewTestServiceClient(grpcservertest.NewClient(t, h, "carts:9090", ca.Pool()))
+		stream, err := client.StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+		require.NoError(t, err)
+		_, err = stream.Recv()
+		require.NoError(t, err)
+
+		<-p.Notified(syscall.SIGTERM)
+		sigterm := time.Now()
+		p.Signal(syscall.SIGTERM)
+		time.Sleep(10 * time.Second) // the drain, and 5s of the grace period
+
+		got := end(stream)
+		require.Equal(t, codes.Unavailable, got.Code(), got.Message())
+		require.Equal(t, "server is shutting down", got.Message())
+		require.Equal(t, 10*time.Second, (<-srv.returned).Sub(sigterm))
+		st := <-exit
+		require.Zero(t, st.Code(), "cause: %v", st.Cause())
+	})
+}
+
+// A client that is slow to receive, and takes longer than half of the grace
+// period for what is left, has not stopped receiving.
+func TestService_Shutdown_waits_for_a_client_that_is_slow_to_receive(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const size = 256 << 10
+		ca := humustest.NewCA(t)
+		h := humustest.NewHost(t)
+		srv := sendingServer{send: sendsThenWaits(1, size, size, size, size, size), returned: make(chan time.Time, 1)}
+		p, exit := grpcservertest.Start(t, h.Host(), serves(settingsFor(t, ca, ":9090"), srv))
+		<-h.Listening("carts:9090")
+
+		client := testpb.NewTestServiceClient(grpcservertest.NewClient(t, h, "carts:9090", ca.Pool()))
+		stream, err := client.StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+		require.NoError(t, err)
+		_, err = stream.Recv()
+		require.NoError(t, err)
+
+		<-p.Notified(syscall.SIGTERM)
+		sigterm := time.Now()
+		p.Signal(syscall.SIGTERM)
+		time.Sleep(5 * time.Second) // the drain
+		for i := range 5 {
+			time.Sleep(2 * time.Second)
+			resp, err := stream.Recv()
+			require.NoError(t, err, "response %d", i)
+			require.Len(t, resp.GetPayload().GetBody(), size)
+		}
+		got := end(stream)
+		require.Equal(t, codes.Unavailable, got.Code(), got.Message())
+		require.Equal(t, "server is shutting down", got.Message())
+		require.Equal(t, 15*time.Second, time.Since(sigterm), "the drain, and 10s of the grace period")
+		st := <-exit
+		require.Zero(t, st.Code(), "cause: %v", st.Cause())
+	})
+}
+
+// unaryAndSending answers UnaryCall as its testServer does, and streams as
+// its sendingServer does.
+type unaryAndSending struct {
+	sendingServer
+
+	unary *testServer
+}
+
+func (s unaryAndSending) UnaryCall(ctx context.Context, req *testpb.SimpleRequest) (*testpb.SimpleResponse, error) {
+	return s.unary.UnaryCall(ctx, req)
+}
+
+func TestService_Shutdown_does_not_cancel_a_unary_RPC_beside_a_stream_whose_client_stopped_receiving(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ca := humustest.NewCA(t)
+		h := humustest.NewHost(t)
+		ts := &testServer{entered: make(chan struct{}), release: make(chan struct{}), cancelled: make(chan time.Time, 1)}
+		srv := unaryAndSending{sendingServer: sendingServer{send: sendsUntilDone, returned: make(chan time.Time, 1)}, unary: ts}
+		p, exit := grpcservertest.Start(t, h.Host(), serves(settingsFor(t, ca, ":9090"), srv))
+		<-h.Listening("carts:9090")
+
+		// Both are on one connection.
+		client := testpb.NewTestServiceClient(grpcservertest.NewClient(t, h, "carts:9090", ca.Pool()))
+		stream, err := client.StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+		require.NoError(t, err)
+		_, err = stream.Recv()
+		require.NoError(t, err)
+		answered := call(t, client)
+		<-ts.entered
+
+		<-p.Notified(syscall.SIGTERM)
+		sigterm := time.Now()
+		p.Signal(syscall.SIGTERM)
+		time.Sleep(16 * time.Second) // the drain, and 11s of the grace period
+		synctest.Wait()
+		require.Empty(t, ts.cancelled, "the unary RPC's context is done")
+		close(ts.release)
+		require.Equal(t, "done", <-answered)
+
+		st := <-exit
+		require.Zero(t, st.Code(), "cause: %v", st.Cause())
+		require.Equal(t, 18*time.Second, time.Since(sigterm), "then half of the 4s that were left")
+		require.Equal(t, codes.Unavailable, end(stream).Code())
+	})
+}
+
+// freezer is a client's connection that stops reading once frozen, as that
+// of a suspended process or a client behind a dead network does. Nothing
+// closes it: the server sees a connection whose peer takes no more bytes.
+type freezer struct {
+	net.Conn
+
+	frozen atomic.Bool
+	once   sync.Once
+	closed chan struct{}
+}
+
+func (c *freezer) Read(b []byte) (int, error) {
+	if c.frozen.Load() {
+		<-c.closed
+		return 0, net.ErrClosed
+	}
+	return c.Conn.Read(b)
+}
+
+func (c *freezer) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return c.Conn.Close()
+}
+
+// frozenClient returns the options of a client whose connection, dialed
+// with dial, is sent on the channel. Its stream and connection windows are
+// window, so the server can have that much in flight to it.
+func frozenClient(window int32, dial func(context.Context, string) (net.Conn, error)) (<-chan *freezer, []grpc.DialOption) {
+	conns := make(chan *freezer, 1)
+	return conns, []grpc.DialOption{
+		grpc.WithInitialWindowSize(window),
+		grpc.WithInitialConnWindowSize(window),
+		grpc.WithContextDialer(func(ctx context.Context, addr string) (net.Conn, error) {
+			nc, err := dial(ctx, addr)
+			if err != nil {
+				return nil, err
+			}
+			c := &freezer{Conn: nc, closed: make(chan struct{})}
+			conns <- c
+			return c, nil
+		}),
+	}
+}
+
+// waitsThenSends sends one response, waits for frozen, and sends as
+// sendsUntilDone does, counting each response in sent.
+func waitsThenSends(frozen <-chan struct{}, sent *atomic.Int64) func(sender) error {
+	return func(stream sender) error {
+		if err := stream.Send(sized(1)); err != nil {
+			return err
+		}
+		<-frozen
+		for stream.Context().Err() == nil {
+			if err := stream.Send(sized(16 << 10)); err != nil {
+				return err
+			}
+			sent.Add(1)
+		}
+		return stream.Context().Err()
+	}
+}
+
+// neighbour is how the App, and the stream of a client that is receiving,
+// ended while another client's connection was frozen.
+type neighbour struct {
+	status *status.Status
+	after  time.Duration // from SIGTERM, for the stream
+	exit   bedrock.ExitStatus
+	exited time.Duration // from SIGTERM, for the App
+}
+
+// besideAFrozenConnection opens a stream with frozen, whose connection is
+// the one conns gives, freezes it, and has its handler send until full
+// returns. It then opens a stream with receiving, on a connection of its
+// own, and sends SIGTERM.
+func besideAFrozenConnection(t *testing.T, p *bedrocktest.Process, exit <-chan bedrock.ExitStatus, frozen, receiving *grpc.ClientConn, conns <-chan *freezer, freeze chan<- struct{}, full func()) neighbour {
+	t.Helper()
+	stalled, err := testpb.NewTestServiceClient(frozen).StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+	require.NoError(t, err)
+	_, err = stalled.Recv()
+	require.NoError(t, err)
+	(<-conns).frozen.Store(true)
+	close(freeze)
+	full()
+
+	stream, err := testpb.NewTestServiceClient(receiving).FullDuplexCall(t.Context())
+	require.NoError(t, err)
+	_, err = stream.Recv()
+	require.NoError(t, err)
+
+	<-p.Notified(syscall.SIGTERM)
+	sigterm := time.Now()
+	p.Signal(syscall.SIGTERM)
+	var got neighbour
+	got.status = end(stream)
+	got.after = time.Since(sigterm)
+	got.exit = <-exit
+	got.exited = time.Since(sigterm)
+	return got
+}
+
+// frozenSockets are the windows of a client whose connection is frozen. The
+// in-memory connection buffers 256 KiB, as a socket does.
+var frozenSockets = []struct {
+	name   string
+	window int32
+}{
+	{"with room in its socket", 64 << 10},
+	{"with its socket full", 1 << 20},
+}
+
+// besideAFrozenConnectionInMemory runs besideAFrozenConnection on a
+// humustest Host, on the gRPC defaults.
+func besideAFrozenConnectionInMemory(t *testing.T, window int32) neighbour {
+	t.Helper()
+	ca := humustest.NewCA(t)
+	h := humustest.NewHost(t)
+	freeze := make(chan struct{})
+	var sent atomic.Int64
+	srv := sendingServer{send: waitsThenSends(freeze, &sent), duplex: sendsThenWaits(1), returned: make(chan time.Time, 1)}
+	p, exit := grpcservertest.Start(t, h.Host(), serves(settingsFor(t, ca, ":9090"), srv))
+	<-h.Listening("carts:9090")
+
+	conns, opts := frozenClient(window, func(ctx context.Context, addr string) (net.Conn, error) {
+		return h.DialTCP(ctx, "tcp", addr)
+	})
+	return besideAFrozenConnection(t, p, exit,
+		grpcservertest.NewClient(t, h, "carts:9090", ca.Pool(), opts...),
+		grpcservertest.NewClient(t, h, "carts:9090", ca.Pool()),
+		conns, freeze, synctest.Wait)
+}
+
+func TestService_Shutdown_ends_a_receiving_clients_stream_beside_a_frozen_connection(t *testing.T) {
+	for _, tc := range frozenSockets {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				got := besideAFrozenConnectionInMemory(t, tc.window)
+				require.Equal(t, codes.Unavailable, got.status.Code())
+				require.Equal(t, "server is shutting down", got.status.Message())
+				require.Equal(t, 5*time.Second, got.after, "the drain, then Shutdown ends the stream")
+			})
+		})
+	}
+}
+
+func TestService_Shutdown_ends_the_stream_of_a_frozen_connection(t *testing.T) {
+	for _, tc := range frozenSockets {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				got := besideAFrozenConnectionInMemory(t, tc.window)
+				require.Zero(t, got.exit.Code(), "cause: %v", got.exit.Cause())
+				require.Equal(t, 12500*time.Millisecond, got.exited, "the drain, and half of the grace period")
+			})
+		})
+	}
+}
+
+// A connection whose socket is full can't write its GOAWAY, and a handler on
+// it that waits for its context is cancelled all the same.
+func TestService_Shutdown_ends_a_stream_that_waits_on_a_frozen_connection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ca := humustest.NewCA(t)
+		h := humustest.NewHost(t)
+		freeze := make(chan struct{})
+		var sent atomic.Int64
+		waited := make(chan time.Time, 1)
+		srv := sendingServer{
+			send: waitsThenSends(freeze, &sent),
+			duplex: func(stream sender) error {
+				err := sendsThenWaits(1)(stream)
+				waited <- time.Now()
+				return err
+			},
+			returned: make(chan time.Time, 1),
+		}
+		p, exit := grpcservertest.Start(t, h.Host(), serves(settingsFor(t, ca, ":9090"), srv))
+		<-h.Listening("carts:9090")
+
+		conns, opts := frozenClient(1<<20, func(ctx context.Context, addr string) (net.Conn, error) {
+			return h.DialTCP(ctx, "tcp", addr)
+		})
+		client := testpb.NewTestServiceClient(grpcservertest.NewClient(t, h, "carts:9090", ca.Pool(), opts...))
+		waiting, err := client.FullDuplexCall(t.Context())
+		require.NoError(t, err)
+		_, err = waiting.Recv()
+		require.NoError(t, err)
+		sending, err := client.StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+		require.NoError(t, err)
+		_, err = sending.Recv()
+		require.NoError(t, err)
+		(<-conns).frozen.Store(true)
+		close(freeze)
+		synctest.Wait() // the socket is full
+
+		<-p.Notified(syscall.SIGTERM)
+		sigterm := time.Now()
+		p.Signal(syscall.SIGTERM)
+		st := <-exit
+		require.Zero(t, st.Code(), "cause: %v", st.Cause())
+		require.Equal(t, 12500*time.Millisecond, (<-waited).Sub(sigterm), "the drain, and half of the grace period")
+		require.Equal(t, 16250*time.Millisecond, time.Since(sigterm), "then half of what was left")
+	})
+}
+
+// The tests over loopback TCP have no drain, and a grace period of 3s.
+func startOverTCP(t *testing.T, ca *humustest.CA, srv testpb.TestServiceServer) (*bedrocktest.Process, <-chan bedrock.ExitStatus, func(...grpc.DialOption) *grpc.ClientConn) {
+	t.Helper()
+	settings := settingsFor(t, ca, "127.0.0.1:0")
+	addr := make(chan string, 1)
+	p, exit := humustest.Start(t, humus.OSHost(), func(ctx context.Context, s *humus.Setup, h humus.Host) ([]humus.Service, error) {
+		svc, err := grpcserver.NewService(ctx, s, h, settings)
+		if err != nil {
+			return nil, err
+		}
+		testpb.RegisterTestServiceServer(svc, srv)
+		addr <- svc.Addr().String()
+		return []humus.Service{svc}, nil
+	}, humustest.WithApp(humus.WithTelemetry(telemetry.NoopBuilder), humus.WithShutdownGracePeriod(3*time.Second)))
+	target := "passthrough:///" + <-addr
+	return p, exit, func(opts ...grpc.DialOption) *grpc.ClientConn {
+		tc := credentials.NewTLS(&tls.Config{RootCAs: ca.Pool(), ServerName: "carts"})
+		conn, err := grpc.NewClient(target, append([]grpc.DialOption{grpc.WithTransportCredentials(tc)}, opts...)...)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conn.Close() })
+		return conn
+	}
+}
+
+func TestService_over_TCP_Shutdown_ends_a_stream_whose_client_stopped_receiving(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		send func(sender) error
+	}{
+		{"when nothing is left to receive", sendsThenWaits(1)},
+		{"when a 256 KiB response is left to receive", sendsThenWaits(1, 256<<10)},
+		{"when its handler is in Send", sendsUntilDone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ca := humustest.NewCA(t)
+			srv := sendingServer{send: tc.send, returned: make(chan time.Time, 1)}
+			p, exit, dial := startOverTCP(t, ca, srv)
+			stream, err := testpb.NewTestServiceClient(dial()).StreamingOutputCall(t.Context(), &testpb.StreamingOutputCallRequest{})
+			require.NoError(t, err)
+			_, err = stream.Recv()
+			require.NoError(t, err)
+			time.Sleep(200 * time.Millisecond) // the handler sends all it can
+
+			<-p.Notified(syscall.SIGTERM)
+			sigterm := time.Now()
+			p.Signal(syscall.SIGTERM)
+			st := <-exit
+			require.Zero(t, st.Code(), "%v after SIGTERM, cause: %v", time.Since(sigterm), st.Cause())
+			got := end(stream)
+			require.Equal(t, codes.Unavailable, got.Code(), got.Message())
+		})
+	}
+}
+
+func TestService_over_TCP_Shutdown_ends_a_receiving_clients_stream_beside_a_frozen_connection(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		window int32
+	}{
+		{"with room in its socket", 64 << 10},
+		{"with its socket full", 256 << 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ca := humustest.NewCA(t)
+			freeze := make(chan struct{})
+			var sent atomic.Int64
+			srv := sendingServer{send: waitsThenSends(freeze, &sent), duplex: sendsThenWaits(1), returned: make(chan time.Time, 1)}
+			p, exit, dial := startOverTCP(t, ca, srv)
+			conns, opts := frozenClient(tc.window, func(ctx context.Context, addr string) (net.Conn, error) {
+				return new(net.Dialer).DialContext(ctx, "tcp", addr)
+			})
+			// full returns once the frozen client's handler has sent nothing
+			// for half a second.
+			full := func() {
+				for last := int64(-1); last != sent.Load(); {
+					last = sent.Load()
+					time.Sleep(500 * time.Millisecond)
+				}
+			}
+			got := besideAFrozenConnection(t, p, exit, dial(opts...), dial(), conns, freeze, full)
+			require.Equal(t, codes.Unavailable, got.status.Code())
+			require.Equal(t, "server is shutting down", got.status.Message())
+			require.Less(t, got.after, time.Second, "Shutdown ends the stream when it starts")
+			require.Zero(t, got.exit.Code(), "cause: %v", got.exit.Cause())
+		})
+	}
 }

@@ -167,8 +167,9 @@
 // answers NOT_SERVING, not a refused connection, and liveness still answers
 // SERVING, until the App shuts the Service down. Shutdown stops the server
 // gracefully, and ends every stream, a Watch included, with
-// codes.Unavailable once it has sent every client a GOAWAY, as a
-// grpcserver.Service does.
+// codes.Unavailable once it has sent the stream's client a GOAWAY, as a
+// grpcserver.Service does. Like one, it closes the connection of a client
+// that has stopped receiving after half of the grace period.
 //
 // A probes port isn't for the public. The server answers anyone who can
 // reach the port, and every RPC checks a monitor. The port is the

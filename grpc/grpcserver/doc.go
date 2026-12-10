@@ -147,11 +147,13 @@
 //     every client a GOAWAY, so that clients open new connections
 //     elsewhere, and waits for the RPCs in flight to finish. gRPC
 //     connections are long-lived, and the GOAWAY is what moves a client off
-//     a terminating pod. Once every connection has sent its GOAWAY,
-//     Shutdown ends every stream, as Streams at shutdown describes. When
-//     the grace period runs out first, Shutdown calls Stop, which closes
-//     every connection and cancels every RPC's context, waits for every
-//     handler to return, and the App exits with a *humus.GracePeriodError.
+//     a terminating pod. Once a connection has sent its GOAWAY, Shutdown
+//     ends every stream on it, as Streams at shutdown describes. It closes
+//     the connection of a client that has stopped receiving after half of
+//     the grace period. When the grace period runs out first, Shutdown
+//     calls Stop, which closes every connection and cancels every RPC's
+//     context, waits for every handler to return, and the App exits with a
+//     *humus.GracePeriodError.
 //
 // grpc-go sends no GOAWAY, and doesn't stop, until every connection it has
 // accepted has finished its TLS handshake, which it allows two minutes by
@@ -172,11 +174,12 @@
 // can act on. A stream interceptor of humus's, inside the one that
 // recovers panics and outside the end user's, gives every streaming RPC's
 // handler a context of its own, derived from the RPC's, which Shutdown
-// cancels. That covers server, client and bidirectional streams. Once every
-// connection has sent its client a GOAWAY:
+// cancels. That covers server, client and bidirectional streams. Once a
+// connection has sent its client a GOAWAY, whatever state the other
+// connections are in:
 //
-//   - Shutdown cancels the context of every stream in flight. A stream that
-//     starts after that gets a context that is already cancelled;
+//   - Shutdown cancels the context of every stream in flight on it. A stream
+//     that starts after that gets a context that is already cancelled;
 //   - when a handler then returns nil, an error that is context.Canceled,
 //     or a status with codes.Canceled, the stream ends with codes.Unavailable
 //     and the message "server is shutting down". Without that, grpc-go
@@ -207,6 +210,29 @@
 // Serve's context is done. During the drain, a load balancer may still
 // route a client that reconnects back to this pod.
 //
+// A client that has stopped receiving can't be sent that status. Its
+// flow-control window, or its full socket, holds back the responses it
+// hasn't received, and the status waits behind them. A handler in Send waits
+// for the client too, and doesn't see its context. So Shutdown gives such a
+// client half of the grace period, 7.5s of the default 15s, and then closes
+// its connection:
+//
+//   - the wait starts once no handler is running on the connection, but for
+//     those of streams in Send, so a unary RPC on it still finishes. It is
+//     half of what is left of the grace period by then;
+//   - the wait starts again each time the connection sends part of a
+//     response, so a client that is only slow to receive isn't cut off;
+//   - a client that receives again before the wait is over gets the
+//     responses, and then "server is shutting down". One that receives
+//     after it gets what had reached it, and then Unavailable, with
+//     grpc-go's message for a lost connection;
+//   - a handler in Send gets an error from it, and its context is done;
+//   - a connection that can't send even its GOAWAY, because its socket is
+//     full, has the contexts of its streams cancelled after the same wait.
+//
+// The App then exits 0. A handler that sends in a loop looks at its context
+// between sends: to a client that is receiving, Send keeps succeeding.
+//
 // A handler sees the shutdown through its context, and the Service doesn't
 // make Recv return when that context is cancelled. A handler that is
 // blocked in Recv, waiting for its client's next message, sees the
@@ -222,7 +248,7 @@
 // # Telemetry
 //
 // The Service takes everything from the Setup's telemetry and never reads
-// or sets OpenTelemetry's globals. The first of humus's options is a stats
+// or sets OpenTelemetry's globals. One of humus's options is a stats
 // handler, OpenTelemetry's gRPC instrumentation, otelgrpc, given the
 // TracerProvider, the MeterProvider and the Propagator of s.Telemetry:
 //
