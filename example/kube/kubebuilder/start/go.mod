@@ -70,8 +70,8 @@ require (
 	github.com/magiconair/properties v1.19.0 // indirect
 	github.com/moby/docker-image-spec v1.3.1 // indirect
 	github.com/moby/go-archive v0.3.3 // indirect
-	github.com/moby/moby/api v1.57.0 // indirect
-	github.com/moby/moby/client v0.6.3 // indirect
+	github.com/moby/moby/api v1.57.1 // indirect
+	github.com/moby/moby/client v0.6.4 // indirect
 	github.com/moby/patternmatcher v0.6.1 // indirect
 	github.com/moby/sys/sequential v0.8.0 // indirect
 	github.com/moby/sys/user v0.5.1 // indirect
@@ -112,7 +112,7 @@ require (
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
-	golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf // indirect
+	golang.org/x/exp v0.0.0-20261210151726-b1bff2ab1152 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
