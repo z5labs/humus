@@ -22,8 +22,8 @@ require (
 	github.com/z5labs/bedrock/circuit v0.28.0
 	github.com/z5labs/bedrock/fit v0.28.0
 	github.com/z5labs/bedrock/host v0.28.0
-	github.com/z5labs/humus v0.19.1
-	github.com/z5labs/humus/grpc v0.19.1
+	github.com/z5labs/humus v0.19.2
+	github.com/z5labs/humus/grpc v0.19.2
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/log v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
