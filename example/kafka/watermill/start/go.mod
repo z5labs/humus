@@ -10,7 +10,7 @@ require (
 	github.com/ThreeDotsLabs/watermill-kafka/v3 v3.1.4
 	github.com/stretchr/testify v1.12.1
 	github.com/twmb/franz-go v1.22.4
-	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261210231638-11f47f6e1d92
+	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261211165111-71d1224d973d
 	github.com/z5labs/humus/example/kafka/watermill/cases v0.0.0-00010101000000-000000000000
 )
 
