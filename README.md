@@ -18,7 +18,7 @@ inside Kubernetes. `humustest.Start` runs the same service in a test.
 ## Install
 
 ```sh
-go get github.com/z5labs/humus@v0.19.1
+go get github.com/z5labs/humus@v0.19.2
 ```
 
 ## A service
