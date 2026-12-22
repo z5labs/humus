@@ -11,7 +11,7 @@ replace (
 require (
 	github.com/stretchr/testify v1.12.1
 	github.com/twmb/franz-go v1.22.4
-	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261217003941-4c0e0b0782a0
+	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/z5labs/bedrock v0.28.0
 	github.com/z5labs/bedrock/host v0.28.0
@@ -57,8 +57,8 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
-	google.golang.org/genproto/googleapis/api v0.0.0-20261214173527-5f09e1c32006 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20261221170044-6871568f69e5 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	software.sslmate.com/src/go-pkcs12 v0.8.0 // indirect
