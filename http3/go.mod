@@ -7,7 +7,7 @@ go 1.27.0
 replace github.com/z5labs/humus => ../
 
 require (
-	github.com/quic-go/quic-go v0.66.0
+	github.com/quic-go/quic-go v0.67.0
 	github.com/stretchr/testify v1.12.1
 	github.com/z5labs/bedrock v0.28.0
 	github.com/z5labs/bedrock/circuit v0.28.0
