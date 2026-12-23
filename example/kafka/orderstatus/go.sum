@@ -125,8 +125,8 @@ github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a h1:faMHuS1
 github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a/go.mod h1:KOVRAtN5uFAvKcwx6VHAWsdGHJ4XO3RxW6iii9Q/HY8=
 github.com/twmb/franz-go/pkg/kmsg v1.15.3 h1:fMxHkXdd2WvlwHQ08lpL+roFh0CY+Qd22Ksieur76Nc=
 github.com/twmb/franz-go/pkg/kmsg v1.15.3/go.mod h1:sGkGxKexpRLBThFHJLjjywcyfkK09qB/g+X+wFWZQ/A=
-github.com/twmb/franz-go/plugin/kotel v1.7.1 h1:bVJ/qai5rNIkAxMX+Em2fsMOe1v6n12N9c9Rm6upv0E=
-github.com/twmb/franz-go/plugin/kotel v1.7.1/go.mod h1:Cq5tsiazIWro0y/SNpYEwoVW0C6KK1dIYyhccDXV9bs=
+github.com/twmb/franz-go/plugin/kotel v1.8.0 h1:aZeZVMb9p4OwMpoG1pxvnyIz1W9Us9N6B3xNcgEbYJQ=
+github.com/twmb/franz-go/plugin/kotel v1.8.0/go.mod h1:15lc+yuKRVxvakEAxnjD3Maecg/XdOmiuWaLTIDNrqI=
 github.com/yusufpapurcu/wmi v1.2.4 h1:zFUKzehAFReQwLys1b/iSMl+JQGSCSjtVqQn9bBrPo0=
 github.com/yusufpapurcu/wmi v1.2.4/go.mod h1:SBZ9tNy3G9/m5Oi98Zks0QjeHVDvuK0qfxQmPyzfmi0=
 github.com/z5labs/bedrock v0.28.0 h1:A/tfO1oUV6+69TCrXPhK940d+ez/MvMoyqZocK9G2xo=

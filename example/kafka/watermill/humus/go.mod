@@ -30,7 +30,7 @@ require (
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/pierrec/lz4/v4 v4.2.0 // indirect
 	github.com/twmb/franz-go/pkg/kadm v1.20.1 // indirect
-	github.com/twmb/franz-go/plugin/kotel v1.7.1 // indirect
+	github.com/twmb/franz-go/plugin/kotel v1.8.0 // indirect
 	github.com/z5labs/bedrock/circuit v0.28.0 // indirect
 	github.com/z5labs/bedrock/fit v0.28.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect

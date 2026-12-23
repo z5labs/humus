@@ -14,7 +14,7 @@ require (
 	github.com/twmb/franz-go/pkg/kadm v1.20.1
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
-	github.com/twmb/franz-go/plugin/kotel v1.7.1
+	github.com/twmb/franz-go/plugin/kotel v1.8.0
 	github.com/z5labs/bedrock v0.28.0
 	github.com/z5labs/bedrock/circuit v0.28.0
 	github.com/z5labs/bedrock/fit v0.28.0
