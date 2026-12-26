@@ -12,9 +12,9 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
-	github.com/twmb/franz-go v1.22.4
+	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kadm v1.20.1
-	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221233615-69d417b2f03a
+	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/z5labs/bedrock v0.28.0
 	github.com/z5labs/bedrock/fit v0.28.0
@@ -33,7 +33,7 @@ require (
 	github.com/Azure/go-ansiterm v0.0.0-20261013165250-51075c6ea6bc // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
-	github.com/cenkalti/backoff/v7 v7.1.0 // indirect
+	github.com/cenkalti/backoff/v7 v7.1.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
 	github.com/containerd/errdefs/pkg v0.3.0 // indirect
