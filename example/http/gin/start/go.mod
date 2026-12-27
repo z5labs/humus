@@ -5,7 +5,7 @@ go 1.27.0
 replace github.com/z5labs/humus/example/http/gin/cases => ../cases
 
 require (
-	github.com/gin-gonic/gin v1.12.0
+	github.com/gin-gonic/gin v1.13.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/stretchr/testify v1.12.1
 	github.com/z5labs/humus/example/http/gin/cases v0.0.0-00010101000000-000000000000
