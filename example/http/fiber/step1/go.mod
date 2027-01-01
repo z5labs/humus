@@ -27,7 +27,7 @@ require (
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/gofiber/schema v1.11.3 // indirect
-	github.com/gofiber/utils/v2 v2.7.0 // indirect
+	github.com/gofiber/utils/v2 v2.8.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
